@@ -97,13 +97,30 @@ Item {
             enabled: root.editable
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             cursorShape: Qt.PointingHandCursor
+            property bool holdContextFired: false
+            onPressed: holdContextFired = false
             onClicked: function(mouse) {
+                if (holdContextFired) {
+                    holdContextFired = false
+                    return
+                }
                 root.forceActiveFocus(Qt.MouseFocusReason)
                 if (!root.selected) {
                     root.selectedRequested()
                     return
                 }
                 root.adjustRequested(mouse.button === Qt.RightButton ? -1 : 1)
+            }
+            // Holding the counter is the touch equivalent of right-clicking
+            // it, which steps the value down.
+            onPressAndHold: function(mouse) {
+                holdContextFired = true
+                root.forceActiveFocus(Qt.MouseFocusReason)
+                if (!root.selected) {
+                    root.selectedRequested()
+                    return
+                }
+                root.adjustRequested(-1)
             }
         }
     }

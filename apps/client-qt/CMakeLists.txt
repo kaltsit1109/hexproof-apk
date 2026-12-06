@@ -90,7 +90,7 @@ else()
     endif()
 endif()
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS
+set(HEXPROOF_QT_COMPONENTS
     Concurrent
     Core
     Gui
@@ -100,10 +100,42 @@ find_package(Qt6 6.5 REQUIRED COMPONENTS
     Quick
     QuickEffects
     QuickTest
-    ShaderTools
     Sql
     Test
     WebSockets)
+
+# Qt publishes no target-side ShaderTools package for Android: the Android
+# qtshadertools entry is an empty meta-package because qsb is a build-time host
+# tool. Ask for it from the host kit instead, but only after the target Qt has
+# been found so the host Qt cannot install its own Qt6::Core and friends.
+if(NOT ANDROID)
+    list(APPEND HEXPROOF_QT_COMPONENTS ShaderTools)
+endif()
+
+find_package(Qt6 6.5 REQUIRED COMPONENTS ${HEXPROOF_QT_COMPONENTS})
+
+if(ANDROID)
+    set(HEXPROOF_HOST_CMAKE_DIR "$CACHE{QT_HOST_PATH_CMAKE_DIR}")
+    if(NOT HEXPROOF_HOST_CMAKE_DIR)
+        set(HEXPROOF_HOST_CMAKE_DIR "$CACHE{QT_HOST_PATH}/lib/cmake")
+    endif()
+    if(NOT EXISTS "${HEXPROOF_HOST_CMAKE_DIR}/Qt6ShaderToolsTools")
+        message(FATAL_ERROR
+            "Qt host tools not found. Pass -DQT_HOST_PATH=<desktop Qt kit> "
+            "matching the Android Qt version (looked in "
+            "'${HEXPROOF_HOST_CMAKE_DIR}/Qt6ShaderToolsTools').")
+    endif()
+    # The Android toolchain pins CMAKE_FIND_ROOT_PATH_MODE_PACKAGE to ONLY, so
+    # a normal search can never see the host prefix. Naming the directory
+    # explicitly skips the search entirely.
+    set(Qt6ShaderToolsTools_DIR
+        "${HEXPROOF_HOST_CMAKE_DIR}/Qt6ShaderToolsTools" CACHE PATH
+        "Qt host ShaderTools package (qsb build tool)" FORCE)
+    find_package(Qt6ShaderToolsTools REQUIRED CONFIG)
+    include("${Qt6ShaderToolsTools_DIR}/Qt6ShaderToolsMacros.cmake")
+    message(STATUS "Hexproof Android host shader tools: ${Qt6ShaderToolsTools_DIR}")
+endif()
+
 find_package(ZLIB REQUIRED)
 
 qt_standard_project_setup()
@@ -250,12 +282,15 @@ if(WIN32)
     target_link_libraries(hexproof_session PRIVATE advapi32)
 elseif(APPLE)
     target_link_libraries(hexproof_session PRIVATE "-framework Security" "-framework CoreFoundation")
-elseif(UNIX)
+elseif(UNIX AND NOT ANDROID)
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(HEXPROOF_SECRET REQUIRED IMPORTED_TARGET libsecret-1)
     target_compile_definitions(hexproof_session PRIVATE HEXPROOF_HAVE_LIBSECRET)
     target_link_libraries(hexproof_session PRIVATE PkgConfig::HEXPROOF_SECRET)
 endif()
+# On Android CMake also sets UNIX, but there is no pkg-config, no libsecret and
+# no desktop secret service. AccountVault already has a no-vault fallback for
+# every other platform, so leave HEXPROOF_HAVE_LIBSECRET undefined there.
 
 qt_add_library(hexproof_local_test STATIC src/testing/LocalTestSession.cpp)
 target_link_libraries(hexproof_local_test PUBLIC hexproof_session)
@@ -415,6 +450,7 @@ set(HEXPROOF_APPLICATION_QML_FILES
         qml/Main.qml
         qml/ProfileUnavailable.qml
         qml/components/qmldir
+        qml/components/ContextTapHandler.qml
         qml/components/ActivityRing.qml
         qml/components/AppBackground.qml
         qml/components/SoundEffects.qml
@@ -849,6 +885,9 @@ endif()
 
 if(TARGET Qt6::QWebpPlugin)
     qt_import_plugins(hexproof INCLUDE Qt6::QWebpPlugin)
+elseif(ANDROID)
+    # androiddeployqt collects image-format plugins from the Qt for Android
+    # installation; there is no host-side plugin directory to glob here.
 else()
     get_target_property(HEXPROOF_QT_CORE_TYPE Qt6::Core TYPE)
     if(NOT HEXPROOF_QT_CORE_TYPE STREQUAL "SHARED_LIBRARY")
@@ -879,10 +918,70 @@ set_target_properties(hexproof PROPERTIES
     MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
     MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}")
 
+# --- Android packaging ------------------------------------------------------
+#
+# The Qt for Android build reuses the same QML module and C++ targets; only the
+# packaging source tree, the ABI list and the version code differ. Everything
+# desktop-specific (libsecret, XCB/Wayland plugins, deploy scripts, the Go+Java
+# Forge host helper and the CTest suite) is excluded above or guarded below.
+if(ANDROID)
+    math(EXPR HEXPROOF_ANDROID_VERSION_CODE
+        "${PROJECT_VERSION_MAJOR} * 10000 + ${PROJECT_VERSION_MINOR} * 100 + ${PROJECT_VERSION_PATCH}")
+
+    set_target_properties(hexproof PROPERTIES
+        QT_ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/android"
+        QT_ANDROID_PACKAGE_NAME "io.github.claystan404.hexproof"
+        QT_ANDROID_VERSION_NAME "${PROJECT_VERSION}"
+        QT_ANDROID_VERSION_CODE "${HEXPROOF_ANDROID_VERSION_CODE}"
+        QT_ANDROID_MIN_SDK_VERSION 26
+        QT_ANDROID_TARGET_SDK_VERSION 34
+        # Qt's Gradle template pulls androidx.core 1.16, which refuses to build
+        # against anything older than API 35 even though the app only targets
+        # 34. Compile against 35 and keep the runtime target at 34.
+        QT_ANDROID_COMPILE_SDK_VERSION 35
+        QT_ANDROID_ABIS "arm64-v8a")
+
+    # Qt for Android ships no OpenSSL: the TLS backend dlopens libssl_3.so at
+    # run time, so the APK has to carry the pair itself or every https://
+    # request fails. Point this at a directory holding libssl_3.so and
+    # libcrypto_3.so for arm64-v8a.
+    set(HEXPROOF_ANDROID_OPENSSL_DIR "" CACHE PATH
+        "Directory with Android libssl_3.so and libcrypto_3.so")
+    if(HEXPROOF_ANDROID_OPENSSL_DIR)
+        set(HEXPROOF_ANDROID_EXTRA_LIBS)
+        foreach(openssl_lib IN ITEMS libssl_3.so libcrypto_3.so)
+            if(EXISTS "${HEXPROOF_ANDROID_OPENSSL_DIR}/${openssl_lib}")
+                list(APPEND HEXPROOF_ANDROID_EXTRA_LIBS
+                    "${HEXPROOF_ANDROID_OPENSSL_DIR}/${openssl_lib}")
+            else()
+                message(FATAL_ERROR
+                    "Missing ${openssl_lib} in ${HEXPROOF_ANDROID_OPENSSL_DIR}")
+            endif()
+        endforeach()
+        set_property(TARGET hexproof APPEND PROPERTY
+            QT_ANDROID_EXTRA_LIBS "${HEXPROOF_ANDROID_EXTRA_LIBS}")
+        message(STATUS "Hexproof Android OpenSSL: ${HEXPROOF_ANDROID_OPENSSL_DIR}")
+    else()
+        message(WARNING
+            "HEXPROOF_ANDROID_OPENSSL_DIR is empty: the APK will have no TLS "
+            "backend and every https:// request will fail.")
+    endif()
+endif()
+
 # Build the small native helper with the same source/version as the client.
 # Java/Forge stay optional downloads for users. Building its adapter requires
 # JDK 21; newer compilers generate different diagnostic method symbols even
 # with --release 21. It does not resolve Maven or rebuild the upstream reactor.
+#
+# Off for Android: the helper is a Go executable that spawns a JVM, and the
+# Android app sandbox cannot exec a bundled child process reliably anyway.
+option(HEXPROOF_BUILD_FORGE_HOST
+    "Build and bundle the Forge host helper (needs Go 1.26 and JDK 21)" ON)
+if(ANDROID)
+    set(HEXPROOF_BUILD_FORGE_HOST OFF)
+endif()
+
+if(HEXPROOF_BUILD_FORGE_HOST)
 find_program(HEXPROOF_GO_EXECUTABLE go REQUIRED)
 find_package(Python3 3.12 REQUIRED COMPONENTS Interpreter)
 set(HEXPROOF_FORGE_JAVAC "" CACHE FILEPATH "Explicit JDK 21 compiler for the Forge adapter")
@@ -973,10 +1072,15 @@ else()
     install(PROGRAMS "${HEXPROOF_HOST_HELPER}" DESTINATION bin)
     install(FILES "${HEXPROOF_FORGE_OVERLAY_DIR}/forge-overlay.jar" DESTINATION bin)
 endif()
+endif()  # HEXPROOF_BUILD_FORGE_HOST
 
+# On Android qt_add_executable produces a MODULE library and packaging is done
+# by androiddeployqt, so there is no install tree to populate.
+if(NOT ANDROID)
 install(TARGETS hexproof
     BUNDLE DESTINATION .
     RUNTIME DESTINATION bin)
+endif()  # NOT ANDROID
 
 # vcpkg places non-Qt runtime DLLs such as zlib beside the built executable.
 # Qt's deployment tool handles Qt itself; retain those app-local DLLs when
@@ -988,7 +1092,7 @@ if(WIN32)
         PATTERN "*.dll")
 endif()
 
-if(UNIX AND NOT APPLE)
+if(UNIX AND NOT APPLE AND NOT ANDROID)
     install(DIRECTORY "${HEXPROOF_ICONS_DIR}/hicolor/"
         DESTINATION share/icons/hicolor)
     install(FILES
@@ -1021,7 +1125,7 @@ install(FILES
 # ship with the selected Qt build beside the portable client so qt.conf does
 # not prevent packaged builds from using IBus or Compose input.
 set(HEXPROOF_LINUX_INPUT_CONTEXT_MODULES "")
-if(UNIX AND NOT APPLE)
+if(UNIX AND NOT APPLE AND NOT ANDROID)
     foreach(plugin_target IN ITEMS
             Qt6::QComposePlatformInputContextPlugin
             Qt6::QIbusPlatformInputContextPlugin)
@@ -1035,7 +1139,9 @@ if(UNIX AND NOT APPLE)
 endif()
 
 # Collect the platform Qt runtime, QML imports, and plugins into install trees
-# produced by the release scripts under packaging/.
+# produced by the release scripts under packaging/. Android packaging is driven
+# by androiddeployqt from the APK targets instead, so none of this applies.
+if(NOT ANDROID)
 qt_generate_deploy_qml_app_script(
     TARGET hexproof
     OUTPUT_SCRIPT hexproof_deploy_script
@@ -1083,9 +1189,14 @@ qt6_deploy_runtime_dependencies(
 else()
     install(SCRIPT "${hexproof_deploy_script}")
 endif()
+endif()  # NOT ANDROID
 
 # --- Offline card database builder ---
+#
+# Host-side maintenance CLI; it is not part of the shipped application and is
+# not useful inside an APK.
 
+if(NOT ANDROID)
 # The default CTest suite exercises this CLI in limited-catalog-builder.
 add_executable(hexproof_card_database_builder
     ../../tools/card-database-builder/main.cpp
@@ -1102,8 +1213,15 @@ target_link_libraries(hexproof_card_database_builder PRIVATE
     Qt6::Quick
     Qt6::Sql
     ZLIB::ZLIB)
+endif()  # NOT ANDROID
 
 # --- Client tests ---
+#
+# Skipped on Android: the suite links desktop-only harnesses (QProcess-driven
+# integration runs, the native audit adapter, desktop install checks) and
+# cannot execute inside an APK.
+
+if(NOT ANDROID)
 
 enable_testing()
 
@@ -1609,3 +1727,5 @@ if(HEXPROOF_QMLLINT_COMMAND)
         -I ${CMAKE_CURRENT_BINARY_DIR}/qml
         ${HEXPROOF_QML_LINT_FILES})
 endif()
+
+endif()  # NOT ANDROID (client tests)

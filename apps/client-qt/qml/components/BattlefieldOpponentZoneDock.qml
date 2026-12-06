@@ -134,9 +134,8 @@ Surface {
                                  ? Qt.ClosedHandCursor : Qt.OpenHandCursor
                 }
 
-                TapHandler {
-                    acceptedButtons: Qt.RightButton
-                    onTapped:
+                ContextTapHandler {
+                    onContextRequested:
                         root.tableController.sharedZones.resetOpponentZonePanelPosition(
                             root.seatIndex)
                 }
@@ -302,14 +301,18 @@ Surface {
                             ? "searchLibraryButton" + root.seatIndex
                             : "inactiveOpponentLibrary"
                 anchors.fill: parent
+                readonly property bool touchContext:
+                    Qt.platform.os === "android" || Qt.platform.os === "ios"
+                property bool holdContextFired: false
                 acceptedButtons: Qt.RightButton
+                                 | (touchContext ? Qt.LeftButton : Qt.NoButton)
                 enabled: root.hasSeatData && root.tableController.canAct
                          && root.libraryCount > 0
                 hoverEnabled: true
                 cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                onClicked: function(mouse) {
-                    if (!root.hasSeatData
-                            || mouse.button !== Qt.RightButton)
+                onPressed: holdContextFired = false
+                function openLibraryMenu(mouse) {
+                    if (!root.hasSeatData)
                         return
                     const menu = root.tableController.opponentLibraryMenu
                     const position = libraryMouse.mapToItem(
@@ -320,6 +323,19 @@ Surface {
                     menu.x = position.x
                     menu.y = position.y
                     menu.open()
+                }
+                onClicked: function(mouse) {
+                    if (holdContextFired) {
+                        holdContextFired = false
+                        return
+                    }
+                    if (mouse.button !== Qt.RightButton)
+                        return
+                    openLibraryMenu(mouse)
+                }
+                onPressAndHold: function(mouse) {
+                    holdContextFired = true
+                    openLibraryMenu(mouse)
                 }
                 ToolTip.visible: containsMouse
                 ToolTip.text: qsTranslate("BattlefieldView", "Right-click for library actions")

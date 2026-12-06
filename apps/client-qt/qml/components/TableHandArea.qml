@@ -29,11 +29,10 @@ Surface {
         z: 8
     }
 
-    TapHandler {
-        acceptedButtons: Qt.RightButton
+    ContextTapHandler {
         enabled: root.tableController.canAct
                  && !root.tableController.tableModalOpen
-        onTapped: function(point) {
+        onContextRequested: function(point) {
             const position = root.mapToItem(
                 root.tableController, point.position.x, point.position.y)
             const handItem = handViewLoader.item as HandView

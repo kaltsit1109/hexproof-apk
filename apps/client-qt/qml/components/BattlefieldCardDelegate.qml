@@ -460,6 +460,9 @@ Item {
                 root.tableController.presentation.hideCardPreview(
                     battlefieldDragCard)
             onPressed: function(mouse) {
+                pressPoint = Qt.point(mouse.x, mouse.y)
+                pressStamp = Date.now()
+                pressDragged = false
                 battlefieldDragCard.dragGrabPosition = Qt.point(mouse.x, mouse.y)
                 root.forceActiveFocus(Qt.MouseFocusReason)
                 root.tableController.presentation.hideCardPreview()
@@ -469,6 +472,22 @@ Item {
                         battlefieldDragCard.cardId
                 }
             }
+            readonly property bool touchContext:
+                Qt.platform.os === "android" || Qt.platform.os === "ios"
+            property point pressPoint: Qt.point(0, 0)
+            property double pressStamp: 0
+            property bool pressDragged: false
+            // Touch has no hover, so a tap opens the same card preview the
+            // desktop shows on pointer-over. The delay keeps a double tap
+            // (tap/untap) from flashing the preview first.
+            Timer {
+                id: tapPreviewTimer
+                interval: 250
+                onTriggered:
+                    root.tableController.presentation.toggleTapPreview(
+                        root.modelData, battlefieldDragCard)
+            }
+            onPositionChanged: if (touchContext && drag.active) pressDragged = true
             onClicked: function(mouse) {
                 root.tableController.selectedHandCard = ({})
                 root.tableController.selection.selectCard(
@@ -480,13 +499,23 @@ Item {
                         & Qt.ShiftModifier))
             }
             onDoubleClicked: {
+                tapPreviewTimer.stop()
                 if (root.tableController.canAct
                     && root.isOwn) {
                     root.tableController.gameValues.toggleTapped(
                         root.modelData)
                 }
             }
-            onReleased: {
+            onReleased: function(mouse) {
+                if (touchContext && !pressDragged) {
+                    // A finger always jitters a little, so a tap is a short
+                    // press with small travel rather than an exact hit.
+                    const moved = Math.hypot(mouse.x - pressPoint.x,
+                                             mouse.y - pressPoint.y)
+                    if (moved < Theme.size(12)
+                            && Date.now() - pressStamp < 450)
+                        tapPreviewTimer.restart()
+                }
                 if (root.tableController.cardMoveCommands.canDragBattlefieldCard(
                         battlefieldDragCard)) {
                     battlefieldDragCard.Drag.drop()
@@ -502,12 +531,10 @@ Item {
             onCanceled:
                 root.tableController.projectionSync.finishBattlefieldDrag()
         }
-        TapHandler {
-            acceptedButtons:
-                Qt.RightButton
+        ContextTapHandler {
             enabled:
                 !root.tableController.tableModalOpen
-            onTapped: function(point) {
+            onContextRequested: function(point) {
                 root.openCardMenu(
                     point.position.x, point.position.y)
             }

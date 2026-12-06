@@ -364,11 +364,10 @@ Surface {
                                  : Qt.ArrowCursor
                 }
 
-                TapHandler {
+                ContextTapHandler {
                     enabled: root.floating
-                    acceptedButtons: Qt.RightButton
                     gesturePolicy: TapHandler.WithinBounds
-                    onTapped: root.resetFloatingPosition()
+                    onContextRequested: root.resetFloatingPosition()
                 }
 
                 HoverHandler {

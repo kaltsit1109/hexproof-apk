@@ -19,6 +19,11 @@ QtObject {
     property real hoverPreviewY: 0
     property bool previewSourceActive: false
     property bool previewHeld: false
+    // A preview opened by a tap is pinned: touch devices emit a synthetic
+    // hover-exit when the finger lifts, and the desktop departure timer would
+    // otherwise close the preview a fraction of a second after it appeared.
+    // Only tapping the same card again (or the detail overlay closing) clears it.
+    property bool previewPinned: false
     property real hoverPreviewWidth: Theme.size(250)
     property real hoverPreviewHeight: Math.round(hoverPreviewWidth * 88 / 63)
     readonly property CardFacePreviewController facePreview: CardFacePreviewController {
@@ -205,6 +210,22 @@ QtObject {
         hoverPreviewVisible = true
     }
 
+    // Touch platforms have no hover, so a tap stands in for it: the same
+    // preview the desktop opens on hover appears beside the tapped card, and
+    // tapping that same card again closes it.
+    function toggleTapPreview(card, sourceItem) {
+        if (!card || !card.name)
+            return
+        if (previewPinned && inspectedCard && card.id
+                && inspectedCard.id === card.id) {
+            previewPinned = false
+            hideCardPreview()
+            return
+        }
+        previewPinned = true
+        inspectCard(card, sourceItem)
+    }
+
     function repositionPreview() {
         const previewWidth = hoverPreviewWidth
         const previewHeight = hoverPreviewHeight
@@ -234,6 +255,10 @@ QtObject {
     }
 
     function hideCardPreview(sourceItem) {
+        // A tap-pinned preview ignores hover exits and pointer presses; only
+        // toggleTapPreview() unpins it.
+        if (previewPinned)
+            return
         if (sourceItem && inspectedSourceItem
                 && sourceItem !== inspectedSourceItem) {
             return

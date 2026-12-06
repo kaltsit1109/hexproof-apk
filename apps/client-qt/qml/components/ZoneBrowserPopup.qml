@@ -573,9 +573,8 @@ AppPopup {
                                 cursorShape: Qt.PointingHandCursor
                                 onTapped: root.selectedIndex = cardRow.index
                             }
-                            TapHandler {
-                                acceptedButtons: Qt.RightButton
-                                onTapped: function(point) {
+                            ContextTapHandler {
+                                onContextRequested: function(point) {
                                     root.selectedIndex = cardRow.index
                                     root.contextCardId = cardRow.modelData.id
                                     const position = cardRow.mapToItem(

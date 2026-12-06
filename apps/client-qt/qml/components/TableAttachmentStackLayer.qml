@@ -65,28 +65,41 @@ Item {
                 hoverEnabled: true
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                 cursorShape: Qt.PointingHandCursor
+                property bool holdContextFired: false
+                onPressed: holdContextFired = false
                 onEntered:
                     root.tableController.presentation.inspectCard(
                         overlay.card, overlay)
                 onExited:
                     root.tableController.presentation.hideCardPreview(overlay)
+                function openCardToolsMenu(mouse) {
+                    root.tableController.suppressBattlefieldAreaMenu = true
+                    root.tableController.selection.selectCardForMenu(
+                                overlay.card, overlay.modelData.sourceSeat)
+                    root.tableController.cardToolsMenu.x = overlay.x + mouse.x
+                    root.tableController.cardToolsMenu.y = overlay.y + mouse.y
+                    root.tableController.cardToolsMenu.open()
+                    Qt.callLater(function() {
+                        root.tableController.suppressBattlefieldAreaMenu = false
+                    })
+                }
                 onClicked: function(mouse) {
+                    if (holdContextFired) {
+                        holdContextFired = false
+                        return
+                    }
                     if (mouse.button === Qt.RightButton) {
-                        root.tableController.suppressBattlefieldAreaMenu = true
-                        root.tableController.selection.selectCardForMenu(
-                                    overlay.card, overlay.modelData.sourceSeat)
-                        root.tableController.cardToolsMenu.x = overlay.x + mouse.x
-                        root.tableController.cardToolsMenu.y = overlay.y + mouse.y
-                        root.tableController.cardToolsMenu.open()
-                        Qt.callLater(function() {
-                            root.tableController.suppressBattlefieldAreaMenu = false
-                        })
+                        openCardToolsMenu(mouse)
                         return
                     }
                     root.tableController.selection.selectCard(
                                 overlay.card, overlay.modelData.sourceSeat,
                                 (mouse.modifiers & Qt.ControlModifier)
                                 || (mouse.modifiers & Qt.ShiftModifier))
+                }
+                onPressAndHold: function(mouse) {
+                    holdContextFired = true
+                    openCardToolsMenu(mouse)
                 }
             }
         }

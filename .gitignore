@@ -11,6 +11,11 @@ __pycache__/
 *.user
 *.user.*
 
+# Android build trees and signing material (never commit a keystore)
+build-android/
+*.jks
+*.keystore
+
 # Operator-owned client server directory (copy from servers.example.json)
 /apps/client-qt/config/servers.json
 /apps/client-qt/config/feedback.json

@@ -167,9 +167,8 @@ Item {
             onTapped: controlBall.clicked()
         }
 
-        TapHandler {
-            acceptedButtons: Qt.RightButton
-            onTapped: controlBall.resetRequested()
+        ContextTapHandler {
+            onContextRequested: controlBall.resetRequested()
         }
 
         DragHandler {
@@ -289,7 +288,8 @@ Item {
                 variant: "ghost"
                 text: "+"
                 accessibleName: qsTranslate("Table", "Increase battlefield card size")
-                enabled: root.tableController.battlefieldLayout.cardScale < 1.25
+                enabled: root.tableController.battlefieldLayout.cardScale
+                         < root.tableController.battlefieldLayout.maxCardScale
                 onClicked:
                     root.tableController.battlefieldLayout.adjustCardScale(0.05)
             }

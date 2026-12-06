@@ -27,10 +27,9 @@ Surface {
     signal printingRequested()
     signal customArtRequested()
 
-    TapHandler {
-        acceptedButtons: Qt.RightButton
+    ContextTapHandler {
         enabled: root.printingEnabled || root.customArtEnabled
-        onTapped: actionsMenu.popup()
+        onContextRequested: actionsMenu.popup()
     }
 
     DeckCardActionsMenu {

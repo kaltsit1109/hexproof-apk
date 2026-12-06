@@ -439,11 +439,19 @@ Surface {
                         objectName: "battlefieldBackgroundMouseArea"
                                     + battlefieldZone.modelData.seat
                         anchors.fill: parent
+                        // Touch platforms have no secondary button, so the
+                        // press-and-hold becomes the context click. Desktop
+                        // keeps accepting only the right button.
+                        readonly property bool touchContext:
+                            Qt.platform.os === "android" || Qt.platform.os === "ios"
+                        property bool holdContextFired: false
                         acceptedButtons: Qt.RightButton
+                                         | (touchContext ? Qt.LeftButton : Qt.NoButton)
                         enabled: battlefieldZone.isOwn
                                  && root.tableController.canAct
                                  && !root.tableController.tableModalOpen
-                        onClicked: function(mouse) {
+                        onPressed: holdContextFired = false
+                        function openAreaMenu(mouse) {
                             if (root.tableController.suppressBattlefieldAreaMenu)
                                 return
                             const position =
@@ -459,6 +467,19 @@ Surface {
                             root.areaMenu.x = position.x
                             root.areaMenu.y = position.y
                             root.areaMenu.open()
+                        }
+                        onClicked: function(mouse) {
+                            if (holdContextFired) {
+                                holdContextFired = false
+                                return
+                            }
+                            if (mouse.button !== Qt.RightButton)
+                                return
+                            openAreaMenu(mouse)
+                        }
+                        onPressAndHold: function(mouse) {
+                            holdContextFired = true
+                            openAreaMenu(mouse)
                         }
                     }
 
@@ -667,6 +688,28 @@ Surface {
             }
             root.tableController.battlefieldLayout.adjustCardScale(delta)
             wheel.accepted = true
+        }
+    }
+
+    // Two-finger pinch resizes the battlefield cards: the touch equivalent of
+    // the Ctrl+wheel shortcut above. A pinch only becomes active once a second
+    // touch point joins, so ordinary single-finger drags are untouched.
+    PinchHandler {
+        objectName: "battlefieldPinchArea"
+        target: null
+        acceptedDevices: PointerDevice.TouchScreen
+
+        property real startScale: 1
+
+        onActiveChanged: {
+            if (active)
+                startScale = root.tableController.battlefieldLayout.cardScale
+        }
+        onScaleChanged: function() {
+            if (!active || !Number.isFinite(scale) || scale <= 0)
+                return
+            root.tableController.battlefieldLayout.setCardScale(
+                startScale * scale)
         }
     }
 }

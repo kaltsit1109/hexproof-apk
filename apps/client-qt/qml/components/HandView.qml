@@ -514,7 +514,13 @@ Item {
                                    handCard.modelData, handCard)
                     onExited: root.tableController.presentation.hideCardPreview(
                                   handCard)
+                    readonly property bool touchContext:
+                        Qt.platform.os === "android" || Qt.platform.os === "ios"
+                    property point pressPoint: Qt.point(0, 0)
+                    property double pressStamp: 0
                     onPressed: function(mouse) {
+                        pressPoint = Qt.point(mouse.x, mouse.y)
+                        pressStamp = Date.now()
                         handCard.dragGrabPosition = Qt.point(mouse.x, mouse.y)
                         handCard.forceActiveFocus(Qt.MouseFocusReason)
                         root.tableController.presentation.hideCardPreview()
@@ -524,7 +530,20 @@ Item {
                         root.tableController.activeHandDragCardId =
                             handCard.cardId
                     }
-                    onReleased: {
+                    onReleased: function(mouse) {
+                        // A tap that never left the card opens the card
+                        // preview; touch has no hover to do it otherwise.
+                        // Fingers jitter, so allow a little travel and only
+                        // require that the press stayed short.
+                        if (touchContext
+                                && Date.now() - pressStamp < 450
+                                && Math.hypot(mouse.x - pressPoint.x,
+                                              mouse.y - pressPoint.y)
+                                   < Theme.size(12)) {
+                            root.tableController.presentation.toggleTapPreview(
+                                handCard.modelData, handCard)
+                            return
+                        }
                         if (!root.tableController.canAct)
                             return
                         const cardId = handCard.cardId
@@ -550,10 +569,9 @@ Item {
                         root.tableController.projectionSync.finishHandDrag()
                     }
                 }
-                TapHandler {
-                    acceptedButtons: Qt.RightButton
+                ContextTapHandler {
                     enabled: !root.tableController.tableModalOpen
-                    onTapped: function(point) {
+                    onContextRequested: function(point) {
                         handCard.openCardMenu(point.position.x,
                                               point.position.y)
                     }

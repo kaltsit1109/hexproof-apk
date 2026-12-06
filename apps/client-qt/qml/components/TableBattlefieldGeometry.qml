@@ -37,10 +37,18 @@ QtObject {
     readonly property real cardScale:
         automaticCardScaleEnabled ? automaticCardScale : manualCardScale
 
+    // A phone in landscape has far less logical width than a desktop window,
+    // so the 125% desktop ceiling still leaves the EDH overview tiles too
+    // small to read. Touch platforms may push further; the cards overlap more,
+    // which is the trade the player asked for by zooming in.
+    readonly property bool touchViewport:
+        Qt.platform.os === "android" || Qt.platform.os === "ios"
+    readonly property real maxCardScale: touchViewport ? 1.75 : 1.25
+
     function normalizedCardScale(scale) {
         if (!Number.isFinite(scale) || scale <= 0)
             return 0
-        return Math.max(0.5, Math.min(1.25,
+        return Math.max(0.5, Math.min(maxCardScale,
                                      Math.round(scale * 20) / 20))
     }
 

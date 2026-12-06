@@ -159,10 +159,9 @@ ColumnLayout {
                         root.popupController.selectedIndex = cardRow.index;
                     }
                 }
-                TapHandler {
-                    acceptedButtons: Qt.RightButton
+                ContextTapHandler {
                     enabled: !root.popupController.reorderMode
-                    onTapped: function (point) {
+                    onContextRequested: function (point) {
                         root.popupController.selectedIndex = cardRow.index;
                         root.popupController.contextCardId = cardRow.modelData.id;
                         const position = cardRow.mapToItem(root.popupController.contentItem, point.position.x, point.position.y);

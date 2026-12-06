@@ -208,21 +208,34 @@ Item {
         drag.threshold: Theme.size(5)
         drag.smoothed: false
         preventStealing: true
-        onPressed: function(mouse) {
-            ownLibraryDragCard.dragGrabPosition = root.mapToItem(
-                ownLibraryDragCard, mouse.x, mouse.y)
-            ownLibraryDragCard.faceDownRequested =
-                (mouse.modifiers & Qt.ShiftModifier) !== 0
-        }
-        onClicked: function(mouse) {
-            if (mouse.button !== Qt.RightButton)
-                return
+        property bool holdContextFired: false
+        function openLibraryMenu(mouse) {
             const position =
                 root.mapToItem(
                     root.tableController, mouse.x, mouse.y)
             root.tableController.ownLibraryMenu.x = position.x
             root.tableController.ownLibraryMenu.y = position.y
             root.tableController.ownLibraryMenu.open()
+        }
+        onPressed: function(mouse) {
+            holdContextFired = false
+            ownLibraryDragCard.dragGrabPosition = root.mapToItem(
+                ownLibraryDragCard, mouse.x, mouse.y)
+            ownLibraryDragCard.faceDownRequested =
+                (mouse.modifiers & Qt.ShiftModifier) !== 0
+        }
+        onClicked: function(mouse) {
+            if (holdContextFired) {
+                holdContextFired = false
+                return
+            }
+            if (mouse.button !== Qt.RightButton)
+                return
+            openLibraryMenu(mouse)
+        }
+        onPressAndHold: function(mouse) {
+            holdContextFired = true
+            openLibraryMenu(mouse)
         }
         onReleased: function(mouse) {
             // drop() emits the DropArea event.

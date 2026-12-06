@@ -178,15 +178,28 @@ ColumnLayout {
                 MouseArea {
                     anchors.fill: parent
                     acceptedButtons: Qt.LeftButton | Qt.RightButton
-                    onClicked: function(mouse) {
+                    property bool holdContextFired: false
+                    onPressed: holdContextFired = false
+                    function openCardMenu(mouse) {
                         root.popupController.selectedIndex = cardRow.modelData.sourceIndex
-                        if (mouse.button === Qt.RightButton) {
-                            root.popupController.contextCardId = cardRow.modelData.card.id
-                            const point = mapToItem(root.popupController.contentItem, mouse.x, mouse.y)
-                            root.cardMenu.x = point.x
-                            root.cardMenu.y = point.y
-                            root.cardMenu.open()
+                        root.popupController.contextCardId = cardRow.modelData.card.id
+                        const point = mapToItem(root.popupController.contentItem, mouse.x, mouse.y)
+                        root.cardMenu.x = point.x
+                        root.cardMenu.y = point.y
+                        root.cardMenu.open()
+                    }
+                    onClicked: function(mouse) {
+                        if (holdContextFired) {
+                            holdContextFired = false
+                            return
                         }
+                        root.popupController.selectedIndex = cardRow.modelData.sourceIndex
+                        if (mouse.button === Qt.RightButton)
+                            openCardMenu(mouse)
+                    }
+                    onPressAndHold: function(mouse) {
+                        holdContextFired = true
+                        openCardMenu(mouse)
                     }
                 }
 

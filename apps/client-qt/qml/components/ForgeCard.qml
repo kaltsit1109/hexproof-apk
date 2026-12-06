@@ -838,10 +838,9 @@ Rectangle {
         onPressedChanged: if (pressed) intent = root.activationIntent()
         onTapped: root.activate(intent)
     }
-    TapHandler {
+    ContextTapHandler {
         enabled: root.pointerEnabled
-        acceptedButtons: Qt.RightButton
         gesturePolicy: root.exclusiveTap ? TapHandler.WithinBounds : TapHandler.DragThreshold
-        onTapped: root.tableController.openCardDetails(root.objectId, root)
+        onContextRequested: root.tableController.openCardDetails(root.objectId, root)
     }
 }

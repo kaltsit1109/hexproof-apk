@@ -129,10 +129,9 @@ Rectangle {
         ToolTip.visible: dragHover.hovered
         ToolTip.delay: 800
         ToolTip.text: qsTranslate("BattlefieldViewControls", "Drag to move; right-click to reset position")
-        TapHandler {
-            acceptedButtons: Qt.RightButton
+        ContextTapHandler {
             gesturePolicy: TapHandler.WithinBounds
-            onTapped: root.resetPosition()
+            onContextRequested: root.resetPosition()
         }
         DragHandler {
             id: stackDrag
