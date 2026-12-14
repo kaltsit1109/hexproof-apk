@@ -6,6 +6,7 @@
 #include <QCoreApplication>
 #include <QMouseEvent>
 #include <QQuickWindow>
+#include <qpa/qwindowsysteminterface.h>
 
 VirtualPointer::VirtualPointer(QObject *parent)
     : QObject(parent)
@@ -18,12 +19,12 @@ void VirtualPointer::send(QQuickWindow *window, QEvent::Type type,
 {
     if (!window)
         return;
-    // Post, do not send: this is called from inside a QML pointer handler, and
-    // re-entering the delivery agent from there drops the event. Posting lets
-    // it arrive on the next loop turn like a real one.
-    auto *event = new QMouseEvent(type, position, window->mapToGlobal(position),
-                                  button, buttons, Qt::NoModifier);
-    QCoreApplication::postEvent(window, event);
+    // Go through the platform window-system queue, the same path Qt Quick Test
+    // uses to synthesize input. Posting a QMouseEvent straight at the window
+    // was accepted by the queue but never reached the delivery agent.
+    QWindowSystemInterface::handleMouseEvent(window, position,
+                                             window->mapToGlobal(position),
+                                             buttons, button, type);
 }
 
 void VirtualPointer::hover(QQuickWindow *window, qreal x, qreal y)

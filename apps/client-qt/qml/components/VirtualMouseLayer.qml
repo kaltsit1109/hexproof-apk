@@ -34,6 +34,18 @@ Item {
 
     signal exitRequested()
 
+    // A hairline frame around the screen while the mode is on: if the frame is
+    // missing, the layer is not actually covering the table, and every tap
+    // still reaches the cards directly.
+    Rectangle {
+        anchors.fill: parent
+        color: "transparent"
+        border.width: Theme.size(2)
+        border.color: "#FFD24D"
+        opacity: 0.5
+        z: 3
+    }
+
     function place(x, y) {
         const nx = Math.max(1, Math.min(width - 1, x))
         const ny = Math.max(1, Math.min(height - 1, y))

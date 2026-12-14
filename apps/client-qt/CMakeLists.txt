@@ -849,6 +849,12 @@ set(HEXPROOF_APPLICATION_LIBRARIES
     ZLIB::ZLIB)
 target_link_libraries(hexproof PRIVATE ${HEXPROOF_APPLICATION_LIBRARIES})
 
+# VirtualPointer feeds the virtual cursor through the platform window-system
+# queue, so injected clicks reach the delivery agent like real input does.
+# That queue lives in the QPA private headers.
+find_package(Qt6GuiPrivate REQUIRED)
+target_link_libraries(hexproof PRIVATE Qt6::GuiPrivate)
+
 qt_add_shaders(hexproof_ui_resources "liquidglass_shaders"
     BATCHABLE
     PRECOMPILE
