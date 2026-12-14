@@ -9,8 +9,10 @@ AppPopup {
     id: root
 
     property bool canSetCounterCount: false
+    property bool virtualMouseEnabled: false
     signal backgroundRequested()
     signal audioRequested()
+    signal virtualMouseToggled(bool enabled)
     signal settingsRequested(bool showPlayers, bool showShared,
                              bool showInspector, int counterCount,
                              bool showGameLog)
@@ -128,6 +130,37 @@ AppPopup {
                     from: 0
                     to: 7
                     editable: true
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.size(12)
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.size(2)
+                    Text {
+                        textFormat: Text.PlainText
+                        text: qsTr("虚拟鼠标")
+                        color: Theme.text
+                        font.pixelSize: Theme.fontSize(13)
+                        font.weight: Font.DemiBold
+                    }
+                    Text {
+                        textFormat: Text.PlainText
+                        Layout.fillWidth: true
+                        text: qsTr("拖动屏幕移动光标，用屏幕上的“左键”“右键”点击；按住“左键”移动可拖动卡牌。")
+                        color: Theme.textSecondary
+                        font.pixelSize: Theme.fontSize(10)
+                        wrapMode: Text.WordWrap
+                    }
+                }
+                CheckBox {
+                    id: virtualMouseToggle
+                    objectName: "virtualMouseToggle"
+                    checked: root.virtualMouseEnabled
+                    onToggled: root.virtualMouseToggled(checked)
                 }
             }
 

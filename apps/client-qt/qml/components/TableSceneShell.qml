@@ -6,6 +6,7 @@ pragma Translator: "Table"
 
 import QtQuick
 import QtQuick.Layouts
+import Qt.labs.settings 1.1
 
 Item {
     id: root
@@ -19,6 +20,13 @@ Item {
         Qt.platform.os === "android" || Qt.platform.os === "ios"
     property bool railCollapsed: false
     property bool handCollapsed: false
+    property bool zonesCollapsed: false
+
+    // Remembered across launches: the virtual cursor is a mode, not a gesture.
+    Settings {
+        id: tableUiSettings
+        property bool virtualMouse: false
+    }
 
     property alias battlefieldView: battlefieldView
     property alias chatInput: gameLogRail.chatInput
@@ -161,7 +169,8 @@ Item {
 
                 TableHandArea {
                     tableController: root.tableController
-                    visible: !root.handCollapsed
+                    handCollapsed: root.handCollapsed
+                    zonesCollapsed: root.zonesCollapsed
                 }
             }
 
@@ -204,6 +213,14 @@ Item {
         logRail: gameLogRail
     }
 
+    VirtualMouseLayer {
+        objectName: "virtualMouseLayer"
+        anchors.fill: parent
+        active: tableUiSettings.virtualMouse && root.touchViewport
+        tableController: root.tableController
+        onExitRequested: tableUiSettings.virtualMouse = false
+    }
+
     // Floating fold tabs. They stay at the screen edges so a collapsed panel
     // is always one tap away, and they sit under the modal layer so a dialog
     // still covers them.
@@ -238,7 +255,8 @@ Item {
         z: 2600
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
-        width: Theme.size(76)
+        anchors.horizontalCenterOffset: -Theme.size(40)
+        width: Theme.size(72)
         height: Theme.size(16)
         radius: Theme.size(7)
         color: Theme.withAlpha(Theme.surfaceElevated, 0.72)
@@ -247,13 +265,39 @@ Item {
 
         Text {
             anchors.centerIn: parent
-            text: root.handCollapsed ? "▲" : "▼"
+            text: root.handCollapsed ? "手牌 ▲" : "手牌 ▼"
             color: Theme.text
-            font.pixelSize: Theme.fontSize(11)
+            font.pixelSize: Theme.fontSize(10)
         }
         MouseArea {
             anchors.fill: parent
             onClicked: root.handCollapsed = !root.handCollapsed
+        }
+    }
+
+    Rectangle {
+        objectName: "zonesCollapseTab"
+        visible: root.touchViewport
+        z: 2600
+        anchors.bottom: parent.bottom
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.horizontalCenterOffset: Theme.size(40)
+        width: Theme.size(72)
+        height: Theme.size(16)
+        radius: Theme.size(7)
+        color: Theme.withAlpha(Theme.surfaceElevated, 0.72)
+        border.width: 1
+        border.color: Theme.border
+
+        Text {
+            anchors.centerIn: parent
+            text: root.zonesCollapsed ? "区域 ▲" : "区域 ▼"
+            color: Theme.text
+            font.pixelSize: Theme.fontSize(10)
+        }
+        MouseArea {
+            anchors.fill: parent
+            onClicked: root.zonesCollapsed = !root.zonesCollapsed
         }
     }
 
@@ -284,6 +328,10 @@ Item {
     TableSettingsPopup {
         id: settingsPopupItem
         objectName: "tableSettingsPopup"
+        virtualMouseEnabled: tableUiSettings.virtualMouse
+        onVirtualMouseToggled: function(enabled) {
+            tableUiSettings.virtualMouse = enabled
+        }
         onBackgroundRequested: tableBackgroundPopup.open()
         onAudioRequested: {
             const window = root.tableController.appWindow

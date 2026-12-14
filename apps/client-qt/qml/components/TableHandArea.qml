@@ -12,9 +12,17 @@ Surface {
 
     required property var tableController
 
+    // The hand tray and the own-zone dock (life, library, graveyard, exile,
+    // command) share this strip but fold independently.
+    property bool handCollapsed: false
+    property bool zonesCollapsed: false
+    readonly property bool zonesShown:
+        !zonesCollapsed && tableController.roomSession.role === "player"
+
     objectName: "handSurface"
     Layout.fillWidth: true
-    Layout.preferredHeight: tableController.handAreaHeight
+    Layout.preferredHeight: visible ? tableController.handAreaHeight : 0
+    visible: !(handCollapsed && zonesCollapsed)
     color: Theme.tableHandFill
     radius: 0
     border.width: 0
@@ -30,7 +38,8 @@ Surface {
     }
 
     ContextTapHandler {
-        enabled: root.tableController.canAct
+        enabled: !root.handCollapsed
+                 && root.tableController.canAct
                  && !root.tableController.tableModalOpen
         onContextRequested: function(point) {
             const position = root.mapToItem(
@@ -48,11 +57,12 @@ Surface {
 
     Loader {
         id: handViewLoader
+        visible: !root.handCollapsed
         anchors.left: parent.left
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         anchors.right:
-            root.tableController.roomSession.role === "player"
+            root.zonesShown
             ? ownZoneDock.left : parent.right
         sourceComponent:
             root.tableController.roomSession.role === "player"
@@ -94,7 +104,7 @@ Surface {
 
     TableOwnZoneDock {
         id: ownZoneDock
-        visible: root.tableController.roomSession.role === "player"
+        visible: root.zonesShown
         tableController: root.tableController
     }
 }

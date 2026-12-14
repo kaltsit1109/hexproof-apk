@@ -3,6 +3,7 @@
 
 #include "ApplicationPaths.h"
 #include "UiLanguages.h"
+#include "ui/VirtualPointer.h"
 #include "models/ClientPreferencesModel.h"
 #include "models/DeckLibraryModel.h"
 #include "models/GameTableModel.h"
@@ -47,6 +48,7 @@
 #include <QNetworkRequest>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <QQmlEngine>
 #include <QQmlNetworkAccessManagerFactory>
 #include <QTimer>
 #include <QUrl>
@@ -400,6 +402,11 @@ int main(int argc, char *argv[])
                      [ws, matchCardCache]() { matchCardCache->setInRoom(ws->inRoom()); });
 
     QmlNetworkFactory qmlNetworkFactory;
+    // Touch devices can enable a virtual cursor; the layer draws it and these
+    // injected events drive the ordinary Qt Quick pointer handling.
+    qmlRegisterSingletonType<VirtualPointer>(
+        "Hexproof.Input", 1, 0, "VirtualPointer",
+        [](QQmlEngine *, QJSEngine *) -> QObject * { return new VirtualPointer; });
     QQmlApplicationEngine engine;
     engine.setNetworkAccessManagerFactory(&qmlNetworkFactory);
     auto *translations = new hexproof::client::TranslationController(&engine, &engine);

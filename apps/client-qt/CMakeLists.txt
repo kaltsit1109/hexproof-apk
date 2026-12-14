@@ -440,7 +440,11 @@ qt_add_library(hexproof_translation STATIC src/services/TranslationController.cp
 target_include_directories(hexproof_translation PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(hexproof_translation PUBLIC Qt6::Core Qt6::Qml)
 
-qt_add_executable(hexproof ${HEXPROOF_PLATFORM_SOURCES} src/main.cpp)
+qt_add_executable(hexproof
+    ${HEXPROOF_PLATFORM_SOURCES}
+    src/main.cpp
+    src/ui/VirtualPointer.cpp
+    src/ui/VirtualPointer.h)
 
 target_include_directories(hexproof PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
@@ -451,6 +455,7 @@ set(HEXPROOF_APPLICATION_QML_FILES
         qml/ProfileUnavailable.qml
         qml/components/qmldir
         qml/components/ContextTapHandler.qml
+        qml/components/VirtualMouseLayer.qml
         qml/components/ActivityRing.qml
         qml/components/AppBackground.qml
         qml/components/SoundEffects.qml
