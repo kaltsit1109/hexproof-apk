@@ -246,7 +246,7 @@ Item {
                 anchors.centerIn: parent
                 text: root.leftHeld
                       ? qsTranslate("Table", "松开")
-                      : qsTranslate("Table", "左键")
+                      : qsTranslate("Table", "拖拽")
                 color: root.leftHeld ? "#1A1A1A" : Theme.text
                 font.pixelSize: Theme.fontSize(12)
             }
