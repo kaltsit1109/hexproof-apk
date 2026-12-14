@@ -162,8 +162,27 @@ Page {
     property bool suppressBattlefieldAreaMenu: false
     property string edhBattlefieldLayout: "grid"
     property int edhFocusedSeat: -1
+    // In a pod of three or more, the focused layout is the readable default:
+    // one board at full size, the rest reachable from the seat bar. Applied
+    // once per match, so deliberately going back to the grid sticks.
+    property bool edhLayoutSettled: false
     readonly property bool edhFocusLayout:
         usesEDHBattlefieldLayout && edhBattlefieldLayout === "focus"
+
+    function settleEdhLayout() {
+        if (edhLayoutSettled || !usesEDHBattlefieldLayout)
+            return
+        const seats = battlefieldSeats
+        if (seats.length < 3)
+            return
+        edhLayoutSettled = true
+        const own = roomSession.seatIndex
+        edhFocusedSeat = (roomSession.role === "player" && own >= 0)
+                         ? own : seats[0].seat
+        edhBattlefieldLayout = "focus"
+    }
+    onUsesEDHBattlefieldLayoutChanged: settleEdhLayout()
+    Component.onCompleted: settleEdhLayout()
     readonly property bool compactLayout: Theme.isCompactWidth(width)
     readonly property real actionRailWidth: Theme.size(compactLayout ? 120 : 144)
     readonly property real sharedZoneRailWidth: Theme.size(92)

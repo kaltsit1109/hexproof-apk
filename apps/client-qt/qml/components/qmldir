@@ -1,6 +1,7 @@
 singleton Theme 1.0 Theme.qml
 ContextTapHandler 1.0 ContextTapHandler.qml
 VirtualMouseLayer 1.0 VirtualMouseLayer.qml
+SeatFocusBar 1.0 SeatFocusBar.qml
 FeedbackWorkflow 1.0 FeedbackWorkflow.qml
 FeedbackComposer 1.0 FeedbackComposer.qml
 FeedbackPublicationPreview 1.0 FeedbackPublicationPreview.qml

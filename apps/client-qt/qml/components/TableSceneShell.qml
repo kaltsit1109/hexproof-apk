@@ -157,6 +157,13 @@ Item {
                 Layout.fillHeight: true
                 spacing: 0
 
+                SeatFocusBar {
+                    objectName: "seatFocusBar"
+                    Layout.fillWidth: true
+                    visible: root.tableController.usesEDHBattlefieldLayout
+                    tableController: root.tableController
+                }
+
                 BattlefieldView {
                     id: battlefieldView
                     Layout.fillWidth: true

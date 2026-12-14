@@ -456,6 +456,7 @@ set(HEXPROOF_APPLICATION_QML_FILES
         qml/components/qmldir
         qml/components/ContextTapHandler.qml
         qml/components/VirtualMouseLayer.qml
+        qml/components/SeatFocusBar.qml
         qml/components/ActivityRing.qml
         qml/components/AppBackground.qml
         qml/components/SoundEffects.qml
