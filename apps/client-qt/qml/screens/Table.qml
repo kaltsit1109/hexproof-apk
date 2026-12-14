@@ -182,7 +182,6 @@ Page {
         edhBattlefieldLayout = "focus"
     }
     onUsesEDHBattlefieldLayoutChanged: settleEdhLayout()
-    Component.onCompleted: settleEdhLayout()
     readonly property bool compactLayout: Theme.isCompactWidth(width)
     readonly property real actionRailWidth: Theme.size(compactLayout ? 120 : 144)
     readonly property real sharedZoneRailWidth: Theme.size(92)
@@ -259,6 +258,7 @@ Page {
     Component.onCompleted: {
         runtimeSyncController.initialize()
         sessionUi.applyCompactChrome()
+        settleEdhLayout()
     }
     onCompactLayoutChanged: sessionUi.applyCompactChrome()
 
