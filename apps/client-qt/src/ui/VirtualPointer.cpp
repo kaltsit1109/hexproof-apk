@@ -12,7 +12,6 @@
 VirtualPointer::VirtualPointer(QObject *parent)
     : QObject(parent)
 {
-    qInfo() << "VirtualPointer: created";
 }
 
 bool VirtualPointer::eventFilter(QObject *watched, QEvent *event)
@@ -20,15 +19,10 @@ bool VirtualPointer::eventFilter(QObject *watched, QEvent *event)
     if (event->type() == QEvent::MouseButtonPress
             || event->type() == QEvent::MouseButtonRelease) {
         auto *mouse = static_cast<QMouseEvent *>(event);
-        const bool injected = m_pendingType != QEvent::None
-                              && event->type() == m_pendingType
-                              && (mouse->position() - m_pendingPosition)
-                                     .manhattanLength() < 3;
-        if (injected) {
+        if (m_pendingType != QEvent::None
+                && event->type() == m_pendingType
+                && (mouse->position() - m_pendingPosition).manhattanLength() < 3) {
             m_pendingType = QEvent::None;
-            qInfo() << "VirtualPointer: delivered" << event->type()
-                    << "at" << mouse->position()
-                    << "accepted" << mouse->isAccepted();
         }
     }
     return QObject::eventFilter(watched, event);
@@ -53,16 +47,11 @@ void VirtualPointer::send(QQuickWindow *window, QEvent::Type type,
         m_pendingPosition = position;
     }
     // The platform interface takes native (device) pixels, while QML works in
-    // device-independent pixels. Without this the pointer landed at 1/DPR of
-    // the intended place, which is why the rail highlight drifted.
+    // device-independent pixels.
     const qreal dpr = window->devicePixelRatio();
-    const QPointF localNative = position * dpr;
-    const QPointF globalNative =
-        QPointF(window->mapToGlobal(position)) * dpr;
-    const bool queued = QWindowSystemInterface::handleMouseEvent(
-        window, localNative, globalNative, buttons, button, type);
-    qInfo() << "VirtualPointer: inject" << type << "qml" << position
-            << "native" << localNative << "dpr" << dpr << "queued" << queued;
+    QWindowSystemInterface::handleMouseEvent(
+        window, position * dpr,
+        QPointF(window->mapToGlobal(position)) * dpr, buttons, button, type);
 }
 
 void VirtualPointer::hover(QQuickWindow *window, qreal x, qreal y)

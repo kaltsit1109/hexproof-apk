@@ -46,14 +46,6 @@ Item {
     // every injection throw and left the pad disabled.
     readonly property var hostWindow: Window.window
 
-    Component.onCompleted: {
-        const origin = root.mapToItem(null, 0, 0)
-        console.log("VirtualMouse layer geometry", origin.x, origin.y,
-                    root.width, root.height,
-                    "window", hostWindow ? hostWindow.width : -1,
-                    hostWindow ? hostWindow.height : -1)
-    }
-
     // A hairline frame around the screen while the mode is on: if the frame is
     // missing, the layer is not actually covering the table, and every tap
     // still reaches the cards directly.
@@ -82,7 +74,6 @@ Item {
         if (injecting)
             return
         clickCount += 1
-        console.log("VirtualMouse: click", button, "at", cursor.x, cursor.y)
         if (!hostWindow) {
             console.log("VirtualMouse: no window, click dropped")
             return
@@ -320,7 +311,7 @@ Item {
             Text {
                 id: hintText
                 anchors.centerIn: parent
-                text: qsTranslate("Table", "虚拟鼠标 · 已点击 %1 次").arg(root.clickCount)
+                text: qsTranslate("Table", "虚拟鼠标：拖动移动光标")
                 color: Theme.textSecondary
                 font.pixelSize: Theme.fontSize(10)
             }
