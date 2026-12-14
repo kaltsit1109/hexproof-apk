@@ -505,7 +505,7 @@ Item {
                                  : root.tableController.canAct
                                    ? Qt.OpenHandCursor : Qt.PointingHandCursor
                     drag.target: root.tableController.canAct ? handCard : null
-                    drag.threshold: Theme.size(touchContext ? 12 : 5)
+                    drag.threshold: Theme.size(touchContext ? 16 : 5)
                     // Preserve the grab position when crossing the threshold.
                     // A fast first move must not offset drops from the pointer.
                     drag.smoothed: false
@@ -524,20 +524,21 @@ Item {
                     // threshold otherwise claims the gesture first.
                     Timer {
                         id: holdTimer
-                        interval: 450
+                        interval: 400
                         onTriggered: {
                             if (!touchContext
                                     || root.tableController.tableModalOpen)
                                 return
+                            // Arming only; the menu opens on release so the
+                            // release cannot dismiss it as an outside click.
                             holdFired = true
-                            handCard.openCardMenu(pressPoint.x, pressPoint.y)
                         }
                     }
                     onPositionChanged: function(mouse) {
                         if (touchContext
                                 && Math.hypot(mouse.x - pressPoint.x,
                                               mouse.y - pressPoint.y)
-                                   > Theme.size(12))
+                                   > Theme.size(16))
                             holdTimer.stop()
                     }
                     onPressed: function(mouse) {
@@ -556,8 +557,20 @@ Item {
                     }
                     onReleased: function(mouse) {
                         holdTimer.stop()
+                        // Fallback for a hold the jitter cancelled early.
+                        if (touchContext && !holdFired
+                                && Date.now() - pressStamp >= 380
+                                && Math.hypot(mouse.x - pressPoint.x,
+                                              mouse.y - pressPoint.y)
+                                   < Theme.size(16))
+                            holdFired = true
                         if (holdFired) {
-                            holdFired = false
+                            if (!root.tableController.tableModalOpen)
+                                handCard.openCardMenu(pressPoint.x,
+                                                      pressPoint.y)
+                            Qt.callLater(function() {
+                                handDrag.holdFired = false
+                            })
                             return
                         }
                         // A tap that never left the card opens the card

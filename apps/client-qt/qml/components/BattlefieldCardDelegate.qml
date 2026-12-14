@@ -449,7 +449,7 @@ Item {
                 root.tableController.cardMoveCommands.canDragBattlefieldCard(
                     battlefieldDragCard)
                 ? battlefieldDragCard : null
-            drag.threshold: Theme.size(touchContext ? 12 : 5)
+            drag.threshold: Theme.size(touchContext ? 16 : 5)
             drag.smoothed: false
             preventStealing: true
             onEntered:
@@ -486,12 +486,15 @@ Item {
             // claimed the gesture first on a phone.
             Timer {
                 id: holdTimer
-                interval: 450
+                interval: 400
                 onTriggered: {
                     if (!touchContext || root.tableController.tableModalOpen)
                         return
+                    // Only arm the flag here. The menu opens on release:
+                    // opening it while the finger is still down made the
+                    // release look like a click outside it, which closed the
+                    // menu again immediately.
                     holdFired = true
-                    root.openCardMenu(pressPoint.x, pressPoint.y)
                 }
             }
             // Touch has no hover, so a tap opens the same card preview the
@@ -510,7 +513,7 @@ Item {
                 if (drag.active)
                     pressDragged = true
                 if (Math.hypot(mouse.x - pressPoint.x,
-                               mouse.y - pressPoint.y) > Theme.size(12))
+                               mouse.y - pressPoint.y) > Theme.size(16))
                     holdTimer.stop()
             }
             onClicked: function(mouse) {
@@ -539,12 +542,32 @@ Item {
             }
             onReleased: function(mouse) {
                 holdTimer.stop()
-                if (touchContext && !pressDragged && !holdFired) {
+                // Fallback: if the timer was cancelled by a stray jitter but
+                // the finger rested long enough and barely moved, still treat
+                // it as a hold.
+                if (touchContext && !pressDragged && !holdFired
+                        && Date.now() - pressStamp >= 380
+                        && Math.hypot(mouse.x - pressPoint.x,
+                                      mouse.y - pressPoint.y) < Theme.size(16))
+                    holdFired = true
+                if (holdFired) {
+                    // The hold completed: open the menu now that the finger is
+                    // up. The flag stays set for this delivery so onClicked
+                    // still sees it and skips the selection.
+                    if (!root.tableController.tableModalOpen)
+                        root.openCardMenu(pressPoint.x, pressPoint.y)
+                    Qt.callLater(function() {
+                        battlefieldDrag.holdFired = false
+                    })
+                    root.tableController.projectionSync.finishBattlefieldDrag()
+                    return
+                }
+                if (touchContext && !pressDragged) {
                     // A finger always jitters a little, so a tap is a short
                     // press with small travel rather than an exact hit.
                     const moved = Math.hypot(mouse.x - pressPoint.x,
                                              mouse.y - pressPoint.y)
-                    if (moved < Theme.size(12)
+                    if (moved < Theme.size(16)
                             && Date.now() - pressStamp < 450)
                         tapPreviewTimer.restart()
                 }
