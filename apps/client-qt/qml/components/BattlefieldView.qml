@@ -76,10 +76,10 @@ Surface {
             Layout.fillWidth: true
             Layout.fillHeight: true
             columns: root.tableController.edhFocusLayout
-                     ? 4
+                     ? 1
                      : (root.tableController.usesEDHBattlefieldLayout ? 2 : 1)
             rows: root.tableController.edhFocusLayout
-                  ? root.tableController.battlefieldLayout.focusLaneCount()
+                  ? 1
                   : (root.tableController.usesEDHBattlefieldLayout
                      ? 2
                      : Math.max(
@@ -120,39 +120,27 @@ Surface {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredWidth: -1
-                    Layout.preferredHeight:
-                        root.tableController.edhFocusLayout
-                        ? (modelData.seat
-                           === root.tableController.battlefieldLayout.effectiveFocusSeat()
-                           ? battlefieldGrid.height
-                           : battlefieldGrid.height
-                             / root.tableController.battlefieldLayout.focusLaneCount())
-                        : -1
+                    Layout.preferredHeight: -1
+                    // Focused layout is a 1x1 grid now that the other seats are
+                    // folded away, so the focused board just fills it.
                     Layout.row:
                         root.tableController.edhFocusLayout
-                        ? root.tableController.battlefieldLayout.focusRow(modelData.seat)
+                        ? 0
                         : (root.tableController.usesEDHBattlefieldLayout
                            ? root.tableController.battlefieldLayout.overviewRow(
                                  modelData.seat, index)
                            : index)
                     Layout.column:
                         root.tableController.edhFocusLayout
-                        ? root.tableController.battlefieldLayout.focusColumn(modelData.seat)
+                        ? 0
                         : (root.tableController.usesEDHBattlefieldLayout
                            ? root.tableController.battlefieldLayout.overviewColumn(
                                  modelData.seat, index)
                            : 0)
-                    Layout.rowSpan:
-                        root.tableController.edhFocusLayout
-                        && modelData.seat
-                           === root.tableController.battlefieldLayout.effectiveFocusSeat()
-                        ? root.tableController.battlefieldLayout.focusLaneCount()
-                        : 1
+                    Layout.rowSpan: 1
                     Layout.columnSpan:
                         root.tableController.edhFocusLayout
-                        && modelData.seat
-                           === root.tableController.battlefieldLayout.effectiveFocusSeat()
-                        ? 3
+                        ? 1
                         : root.tableController.battlefieldLayout.overviewColumnSpan(
                               modelData.seat)
                     color: Theme.useGlass

@@ -58,6 +58,10 @@ Page {
     readonly property bool isPlaytest: roomSession.playtest === true
     readonly property bool usesEDHBattlefieldLayout:
         isEDH && !isPlaytest && battlefieldSeats.length >= 3
+    // Focusing one battlefield works for any pod, including 1v1; only the
+    // 2x2 overview grid is EDH-specific.
+    readonly property bool focusLayoutAvailable:
+        !isPlaytest && battlefieldSeats.length >= 2
     readonly property url cardBackSource:
         Qt.resolvedUrl("../assets/card-back.jpg")
     readonly property bool ownEliminated: ownSeatData.eliminated === true
@@ -167,7 +171,7 @@ Page {
     // once per match, so deliberately going back to the grid sticks.
     property bool edhLayoutSettled: false
     readonly property bool edhFocusLayout:
-        usesEDHBattlefieldLayout && edhBattlefieldLayout === "focus"
+        focusLayoutAvailable && edhBattlefieldLayout === "focus"
 
     function settleEdhLayout() {
         if (edhLayoutSettled || !usesEDHBattlefieldLayout)

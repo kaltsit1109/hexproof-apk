@@ -160,7 +160,7 @@ Item {
                 SeatFocusBar {
                     objectName: "seatFocusBar"
                     Layout.fillWidth: true
-                    visible: root.tableController.usesEDHBattlefieldLayout
+                    visible: root.tableController.focusLayoutAvailable
                     tableController: root.tableController
                 }
 
