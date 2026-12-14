@@ -256,8 +256,8 @@ Item {
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.horizontalCenterOffset: -Theme.size(40)
-        width: Theme.size(72)
-        height: Theme.size(16)
+        width: Theme.size(92)
+        height: Theme.size(26)
         radius: Theme.size(7)
         color: Theme.withAlpha(Theme.surfaceElevated, 0.72)
         border.width: 1
@@ -267,7 +267,7 @@ Item {
             anchors.centerIn: parent
             text: root.handCollapsed ? "手牌 ▲" : "手牌 ▼"
             color: Theme.text
-            font.pixelSize: Theme.fontSize(10)
+            font.pixelSize: Theme.fontSize(12)
         }
         MouseArea {
             anchors.fill: parent
@@ -282,8 +282,8 @@ Item {
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.horizontalCenterOffset: Theme.size(40)
-        width: Theme.size(72)
-        height: Theme.size(16)
+        width: Theme.size(92)
+        height: Theme.size(26)
         radius: Theme.size(7)
         color: Theme.withAlpha(Theme.surfaceElevated, 0.72)
         border.width: 1
@@ -293,7 +293,7 @@ Item {
             anchors.centerIn: parent
             text: root.zonesCollapsed ? "区域 ▲" : "区域 ▼"
             color: Theme.text
-            font.pixelSize: Theme.fontSize(10)
+            font.pixelSize: Theme.fontSize(12)
         }
         MouseArea {
             anchors.fill: parent

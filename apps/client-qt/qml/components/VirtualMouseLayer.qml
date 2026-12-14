@@ -219,8 +219,8 @@ Item {
 
         Rectangle {
             objectName: "virtualClickButton"
-            width: Theme.size(64)
-            height: Theme.size(48)
+            width: Theme.size(80)
+            height: Theme.size(58)
             radius: Theme.size(8)
             color: clickArea.pressed
                    ? Theme.primary
@@ -232,7 +232,7 @@ Item {
                 anchors.centerIn: parent
                 text: qsTranslate("Table", "点击")
                 color: Theme.text
-                font.pixelSize: Theme.fontSize(12)
+                font.pixelSize: Theme.fontSize(14)
             }
             MouseArea {
                 id: clickArea
@@ -243,8 +243,8 @@ Item {
 
         Rectangle {
             objectName: "virtualLeftButton"
-            width: Theme.size(64)
-            height: Theme.size(48)
+            width: Theme.size(80)
+            height: Theme.size(58)
             radius: Theme.size(8)
             color: root.leftHeld
                    ? "#FFD24D"
@@ -260,7 +260,7 @@ Item {
                       ? qsTranslate("Table", "松开")
                       : qsTranslate("Table", "拖拽")
                 color: root.leftHeld ? "#1A1A1A" : Theme.text
-                font.pixelSize: Theme.fontSize(12)
+                font.pixelSize: Theme.fontSize(14)
             }
             MouseArea {
                 id: leftArea
@@ -272,8 +272,8 @@ Item {
 
         Rectangle {
             objectName: "virtualRightButton"
-            width: Theme.size(64)
-            height: Theme.size(48)
+            width: Theme.size(80)
+            height: Theme.size(58)
             radius: Theme.size(8)
             color: rightArea.pressed
                    ? Theme.primary
@@ -285,7 +285,7 @@ Item {
                 anchors.centerIn: parent
                 text: qsTranslate("Table", "右键")
                 color: Theme.text
-                font.pixelSize: Theme.fontSize(12)
+                font.pixelSize: Theme.fontSize(14)
             }
             MouseArea {
                 id: rightArea
@@ -328,7 +328,7 @@ Item {
                 anchors.centerIn: parent
                 text: "×"
                 color: Theme.text
-                font.pixelSize: Theme.fontSize(12)
+                font.pixelSize: Theme.fontSize(14)
             }
             MouseArea {
                 anchors.fill: parent
