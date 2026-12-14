@@ -31,7 +31,6 @@ Item {
     property point cursor: Qt.point(width * 0.5, height * 0.5)
     // Visible so a build that does not deliver injected events is obvious.
     property int clickCount: 0
-    property bool holdFired: false
     // The left button is a toggle: pressing it holds the real left button
     // down, so dragging the pad afterwards drags the card under the cursor.
     property bool leftHeld: false
@@ -143,16 +142,8 @@ Item {
         }
     }
 
-    Timer {
-        id: padHold
-        interval: 450
-        onTriggered: {
-            root.holdFired = true
-            root.click(Qt.RightButton)
-        }
-    }
-
-    // The pad: drag moves the cursor, a tap clicks, a hold right-clicks.
+    // The pad: dragging moves the cursor and nothing else. Every click comes
+    // from the buttons, so a touch never acts on the table directly.
     MouseArea {
         id: pad
         anchors.fill: parent
@@ -164,37 +155,23 @@ Item {
         property real travel
 
         onPressed: function(mouse) {
-            console.log("VirtualMouse: pad press", mouse.x, mouse.y)
             last = Qt.point(mouse.x, mouse.y)
-            pressPoint = last
             pressStamp = Date.now()
             travel = 0
-            root.holdFired = false
-            padHold.restart()
         }
         onPositionChanged: function(mouse) {
             const dx = mouse.x - last.x
             const dy = mouse.y - last.y
             last = Qt.point(mouse.x, mouse.y)
             travel += Math.hypot(dx, dy)
-            if (travel > Theme.size(10))
-                padHold.stop()
             root.place(root.cursor.x + dx * root.gain,
                        root.cursor.y + dy * root.gain)
         }
         onReleased: {
-            padHold.stop()
-            if (root.holdFired) {
-                root.holdFired = false
-                return
-            }
-            // A short, still press is a left click at that point — unless the
-            // left button is being held, where a tap means "place the cursor".
-            if (!root.leftHeld && travel < Theme.size(10)
-                    && Date.now() - pressStamp < 450)
-                root.click(Qt.LeftButton)
+            // Touching the pad only moves the cursor. Clicks come from the
+            // on-screen buttons, so a touch never acts on the table directly.
+            root.place(root.cursor.x, root.cursor.y)
         }
-        onCanceled: padHold.stop()
     }
 
     // The cursor itself: a ring so the exact point stays visible.
@@ -228,6 +205,30 @@ Item {
         anchors.margins: Theme.size(14)
         spacing: Theme.size(10)
         z: 2
+
+        Rectangle {
+            objectName: "virtualClickButton"
+            width: Theme.size(64)
+            height: Theme.size(48)
+            radius: Theme.size(8)
+            color: clickArea.pressed
+                   ? Theme.primary
+                   : Theme.withAlpha(Theme.surfaceElevated, 0.92)
+            border.width: 1
+            border.color: Theme.border
+
+            Text {
+                anchors.centerIn: parent
+                text: qsTranslate("Table", "点击")
+                color: Theme.text
+                font.pixelSize: Theme.fontSize(12)
+            }
+            MouseArea {
+                id: clickArea
+                anchors.fill: parent
+                onClicked: root.click(Qt.LeftButton)
+            }
+        }
 
         Rectangle {
             objectName: "virtualLeftButton"
