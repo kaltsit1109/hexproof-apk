@@ -6,14 +6,18 @@ pragma Translator: "Table"
 import QtQuick
 import Hexproof.Input 1.0
 
-// A cursor the finger drives, with explicit buttons.
+// A cursor the finger drives, with explicit click buttons.
 //
-// Touch has no pointer and no secondary button, which makes the desktop-shaped
-// table awkward on a phone: hovering a card never happens, and a drag is the
-// only way to reach a precise target. Here the finger moves a cursor instead
-// (drag anywhere on the pad), and two on-screen buttons press the real mouse
-// buttons at the cursor position. Holding the left button while moving the pad
-// is an ordinary drag-and-drop.
+// Touch has no pointer and no secondary button. Here the finger moves a cursor
+// instead of acting directly, and every action is an injected mouse event:
+//
+//   drag on the pad      move the cursor
+//   tap on the pad       left click where you tapped
+//   hold on the pad      right click (opens the card menu)
+//   左键 / 右键 buttons   click at the cursor without moving it
+//
+// The events are posted, not sent, so they arrive on the next loop turn and
+// are hit-tested normally instead of being dropped inside a pointer handler.
 Item {
     id: root
 
@@ -22,11 +26,11 @@ Item {
     visible: active
     z: 2700
 
-    // A little gain shortens the travel needed to cross the screen without
-    // making small adjustments jumpy.
     readonly property real gain: 1.6
     property point cursor: Qt.point(width * 0.5, height * 0.5)
-    property bool leftHeld: false
+    // Visible so a build that does not deliver injected events is obvious.
+    property int clickCount: 0
+    property bool holdFired: false
 
     signal exitRequested()
 
@@ -37,35 +41,67 @@ Item {
         VirtualPointer.hover(window, nx, ny)
     }
 
+    function click(button) {
+        clickCount += 1
+        VirtualPointer.click(window, cursor.x, cursor.y, button)
+    }
+
     onActiveChanged: {
         if (active) {
             cursor = Qt.point(width * 0.5, height * 0.5)
+            clickCount = 0
             Qt.callLater(() => root.place(root.cursor.x, root.cursor.y))
-        } else if (leftHeld) {
-            leftHeld = false
-            VirtualPointer.release(window, cursor.x, cursor.y, Qt.LeftButton)
         }
     }
 
-    // The pad: dragging anywhere moves the cursor.
+    Timer {
+        id: padHold
+        interval: 450
+        onTriggered: {
+            root.holdFired = true
+            root.click(Qt.RightButton)
+        }
+    }
+
+    // The pad: drag moves the cursor, a tap clicks, a hold right-clicks.
     MouseArea {
         anchors.fill: parent
         preventStealing: true
-        hoverEnabled: false
 
         property point last
+        property point pressPoint
+        property double pressStamp
+        property real travel
 
         onPressed: function(mouse) {
             last = Qt.point(mouse.x, mouse.y)
+            pressPoint = last
+            pressStamp = Date.now()
+            travel = 0
+            root.holdFired = false
+            padHold.restart()
         }
         onPositionChanged: function(mouse) {
             const dx = mouse.x - last.x
             const dy = mouse.y - last.y
             last = Qt.point(mouse.x, mouse.y)
+            travel += Math.hypot(dx, dy)
+            if (travel > Theme.size(10))
+                padHold.stop()
             root.place(root.cursor.x + dx * root.gain,
                        root.cursor.y + dy * root.gain)
         }
-        onReleased: root.place(root.cursor.x, root.cursor.y)
+        onReleased: {
+            padHold.stop()
+            if (root.holdFired) {
+                root.holdFired = false
+                return
+            }
+            // A short, still press is a left click at that point.
+            if (travel < Theme.size(10) && Date.now() - pressStamp < 450)
+                root.click(Qt.LeftButton)
+        }
+        onCanceled: padHold.stop()
     }
 
     // The cursor itself: a ring so the exact point stays visible.
@@ -100,8 +136,6 @@ Item {
         spacing: Theme.size(10)
         z: 2
 
-        // Pressing and holding is a real button press: move the pad while held
-        // and the card drags.
         Rectangle {
             objectName: "virtualLeftButton"
             width: Theme.size(64)
@@ -122,23 +156,7 @@ Item {
             MouseArea {
                 id: leftArea
                 anchors.fill: parent
-                onPressed: {
-                    root.leftHeld = true
-                    VirtualPointer.press(window, root.cursor.x,
-                                         root.cursor.y, Qt.LeftButton)
-                }
-                onReleased: {
-                    root.leftHeld = false
-                    VirtualPointer.release(window, root.cursor.x,
-                                           root.cursor.y, Qt.LeftButton)
-                }
-                onCanceled: {
-                    if (!root.leftHeld)
-                        return
-                    root.leftHeld = false
-                    VirtualPointer.release(window, root.cursor.x,
-                                           root.cursor.y, Qt.LeftButton)
-                }
+                onClicked: root.click(Qt.LeftButton)
             }
         }
 
@@ -162,12 +180,7 @@ Item {
             MouseArea {
                 id: rightArea
                 anchors.fill: parent
-                onPressed: VirtualPointer.press(window, root.cursor.x,
-                                                root.cursor.y, Qt.RightButton)
-                onReleased: VirtualPointer.release(window, root.cursor.x,
-                                                   root.cursor.y, Qt.RightButton)
-                onCanceled: VirtualPointer.release(window, root.cursor.x,
-                                                   root.cursor.y, Qt.RightButton)
+                onClicked: root.click(Qt.RightButton)
             }
         }
     }
@@ -179,11 +192,19 @@ Item {
         spacing: Theme.size(10)
         z: 2
 
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            text: qsTranslate("Table", "虚拟鼠标：拖动屏幕移动光标")
-            color: Theme.textSecondary
-            font.pixelSize: Theme.fontSize(10)
+        Rectangle {
+            height: Theme.size(24)
+            width: hintText.width + Theme.size(16)
+            radius: Theme.size(6)
+            color: Theme.withAlpha(Theme.surfaceElevated, 0.85)
+
+            Text {
+                id: hintText
+                anchors.centerIn: parent
+                text: qsTranslate("Table", "虚拟鼠标 · 已点击 %1 次").arg(root.clickCount)
+                color: Theme.textSecondary
+                font.pixelSize: Theme.fontSize(10)
+            }
         }
         Rectangle {
             width: Theme.size(22)

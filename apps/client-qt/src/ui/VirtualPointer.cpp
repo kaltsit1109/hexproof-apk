@@ -18,9 +18,12 @@ void VirtualPointer::send(QQuickWindow *window, QEvent::Type type,
 {
     if (!window)
         return;
-    QMouseEvent event(type, position, window->mapToGlobal(position), button,
-                      buttons, Qt::NoModifier);
-    QCoreApplication::sendEvent(window, &event);
+    // Post, do not send: this is called from inside a QML pointer handler, and
+    // re-entering the delivery agent from there drops the event. Posting lets
+    // it arrive on the next loop turn like a real one.
+    auto *event = new QMouseEvent(type, position, window->mapToGlobal(position),
+                                  button, buttons, Qt::NoModifier);
+    QCoreApplication::postEvent(window, event);
 }
 
 void VirtualPointer::hover(QQuickWindow *window, qreal x, qreal y)
@@ -45,6 +48,8 @@ void VirtualPointer::release(QQuickWindow *window, qreal x, qreal y, int button)
 
 void VirtualPointer::click(QQuickWindow *window, qreal x, qreal y, int button)
 {
+    // Two posted events, in order: the queue keeps the press ahead of the
+    // release, so the target sees a complete click.
     press(window, x, y, button);
     release(window, x, y, button);
 }
