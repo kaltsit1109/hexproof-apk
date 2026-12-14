@@ -625,10 +625,10 @@ Item {
                     }
                 }
                 ContextTapHandler {
-                    // Touch is handled by the hold timer in handDrag; this
-                    // keeps the desktop right click working.
-                    enabled: !handDrag.touchContext
-                             && !root.tableController.tableModalOpen
+                    // Touch drives the hold from handDrag's timer; keep the
+                    // handler live for an injected right click.
+                    enabled: !root.tableController.tableModalOpen
+                    holdEnabled: !handDrag.touchContext
                     onContextRequested: function(point) {
                         handCard.openCardMenu(point.position.x,
                                               point.position.y)

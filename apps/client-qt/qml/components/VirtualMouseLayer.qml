@@ -4,6 +4,7 @@
 pragma Translator: "Table"
 
 import QtQuick
+import QtQuick.Window
 import Hexproof.Input 1.0
 
 // A cursor the finger drives, with explicit click buttons.
@@ -31,8 +32,24 @@ Item {
     // Visible so a build that does not deliver injected events is obvious.
     property int clickCount: 0
     property bool holdFired: false
+    // The left button is a toggle: pressing it holds the real left button
+    // down, so dragging the pad afterwards drags the card under the cursor.
+    property bool leftHeld: false
 
     signal exitRequested()
+
+    // Resolved through the attached Window object: the bare `window`
+    // identifier is not visible inside these functions, which is what made
+    // every injection throw and left the pad disabled.
+    readonly property var hostWindow: Window.window
+
+    Component.onCompleted: {
+        const origin = root.mapToItem(null, 0, 0)
+        console.log("VirtualMouse layer geometry", origin.x, origin.y,
+                    root.width, root.height,
+                    "window", hostWindow ? hostWindow.width : -1,
+                    hostWindow ? hostWindow.height : -1)
+    }
 
     // A hairline frame around the screen while the mode is on: if the frame is
     // missing, the layer is not actually covering the table, and every tap
@@ -50,17 +67,57 @@ Item {
         const nx = Math.max(1, Math.min(width - 1, x))
         const ny = Math.max(1, Math.min(height - 1, y))
         cursor = Qt.point(nx, ny)
-        VirtualPointer.hover(window, nx, ny)
+        if (hostWindow) {
+            // Scene coordinates: the layer may sit inside a page that is not
+            // at the window origin.
+            const p = root.mapToItem(null, nx, ny)
+            VirtualPointer.hover(hostWindow, p.x, p.y)
+        }
     }
 
     function click(button) {
         clickCount += 1
+        console.log("VirtualMouse: click", button, "at", cursor.x, cursor.y)
+        if (!hostWindow) {
+            console.log("VirtualMouse: no window, click dropped")
+            pad.enabled = true
+            return
+        }
         // The pad covers the whole screen, so an injected click would hit the
         // pad itself instead of the card underneath. Disable it for the turn
-        // the queued event is delivered, then restore.
+        // the queued event is delivered, then restore — in a finally block so
+        // an exception can never leave the pad disabled.
         pad.enabled = false
-        VirtualPointer.click(window, cursor.x, cursor.y, button)
-        restoreTimer.restart()
+        try {
+            const p = root.mapToItem(null, cursor.x, cursor.y)
+            VirtualPointer.click(hostWindow, p.x, p.y, button)
+        } finally {
+            restoreTimer.restart()
+        }
+    }
+
+    // Toggle the real left button. While held, moving the pad is a drag: the
+    // injected moves carry the left button state and Qt routes them to the
+    // grabber, which is the card that received the press.
+    function toggleLeftHold() {
+        if (!hostWindow) {
+            pad.enabled = true
+            return
+        }
+        if (leftHeld) {
+            leftHeld = false
+            const p = root.mapToItem(null, cursor.x, cursor.y)
+            VirtualPointer.release(hostWindow, p.x, p.y, Qt.LeftButton)
+            return
+        }
+        pad.enabled = false
+        try {
+            const p = root.mapToItem(null, cursor.x, cursor.y)
+            VirtualPointer.press(hostWindow, p.x, p.y, Qt.LeftButton)
+        } finally {
+            restoreTimer.restart()
+        }
+        leftHeld = true
     }
 
     Timer {
@@ -70,10 +127,19 @@ Item {
     }
 
     onActiveChanged: {
+        // Recover from any earlier failure that left the pad disabled.
+        restoreTimer.stop()
+        pad.enabled = true
         if (active) {
             cursor = Qt.point(width * 0.5, height * 0.5)
             clickCount = 0
+            leftHeld = false
             Qt.callLater(() => root.place(root.cursor.x, root.cursor.y))
+        } else if (leftHeld) {
+            // Leaving the mode must not leave a button logically pressed.
+            leftHeld = false
+            const p = root.mapToItem(null, cursor.x, cursor.y)
+            VirtualPointer.release(hostWindow, p.x, p.y, Qt.LeftButton)
         }
     }
 
@@ -98,6 +164,7 @@ Item {
         property real travel
 
         onPressed: function(mouse) {
+            console.log("VirtualMouse: pad press", mouse.x, mouse.y)
             last = Qt.point(mouse.x, mouse.y)
             pressPoint = last
             pressStamp = Date.now()
@@ -121,8 +188,10 @@ Item {
                 root.holdFired = false
                 return
             }
-            // A short, still press is a left click at that point.
-            if (travel < Theme.size(10) && Date.now() - pressStamp < 450)
+            // A short, still press is a left click at that point — unless the
+            // left button is being held, where a tap means "place the cursor".
+            if (!root.leftHeld && travel < Theme.size(10)
+                    && Date.now() - pressStamp < 450)
                 root.click(Qt.LeftButton)
         }
         onCanceled: padHold.stop()
@@ -165,22 +234,27 @@ Item {
             width: Theme.size(64)
             height: Theme.size(48)
             radius: Theme.size(8)
-            color: leftArea.pressed
-                   ? Theme.primary
-                   : Theme.withAlpha(Theme.surfaceElevated, 0.92)
+            color: root.leftHeld
+                   ? "#FFD24D"
+                   : (leftArea.pressed
+                      ? Theme.primary
+                      : Theme.withAlpha(Theme.surfaceElevated, 0.92))
             border.width: 1
             border.color: Theme.border
 
             Text {
                 anchors.centerIn: parent
-                text: qsTranslate("Table", "左键")
-                color: Theme.text
+                text: root.leftHeld
+                      ? qsTranslate("Table", "松开")
+                      : qsTranslate("Table", "左键")
+                color: root.leftHeld ? "#1A1A1A" : Theme.text
                 font.pixelSize: Theme.fontSize(12)
             }
             MouseArea {
                 id: leftArea
                 anchors.fill: parent
-                onClicked: root.click(Qt.LeftButton)
+                // Toggle: press-and-hold the real button so the pad can drag.
+                onClicked: root.toggleLeftHold()
             }
         }
 

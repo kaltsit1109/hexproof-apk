@@ -26,6 +26,12 @@ TapHandler {
     // so call sites keep using `point.position.x/y` either way.
     signal contextRequested(var point)
 
+    // Touch call sites drive the press-and-hold from their own timer, because
+    // the drag threshold claimed the gesture first. They set this to false so
+    // the two paths cannot both open the menu, while the right-click path
+    // stays live for an injected mouse click.
+    property bool holdEnabled: true
+
     acceptedButtons: root.touchContext
                      ? (Qt.LeftButton | Qt.RightButton)
                      : Qt.RightButton
@@ -37,7 +43,7 @@ TapHandler {
     }
 
     onLongPressed: {
-        if (root.touchContext)
+        if (root.touchContext && root.holdEnabled)
             root.contextRequested(root.point)
     }
 }

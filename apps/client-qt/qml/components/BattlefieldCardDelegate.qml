@@ -594,10 +594,11 @@ Item {
             }
         }
         ContextTapHandler {
-            // Touch uses the hold timer above; this keeps the desktop right
-            // click working.
-            enabled: !battlefieldDrag.touchContext
-                     && !root.tableController.tableModalOpen
+            // Touch drives the hold from the timer above; the handler stays
+            // enabled so an injected right click (virtual mouse) still opens
+            // the menu.
+            enabled: !root.tableController.tableModalOpen
+            holdEnabled: !battlefieldDrag.touchContext
             onContextRequested: function(point) {
                 root.openCardMenu(
                     point.position.x, point.position.y)
