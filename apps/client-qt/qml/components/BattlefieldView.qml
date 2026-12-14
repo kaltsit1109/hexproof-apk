@@ -112,15 +112,14 @@ Surface {
                         && root.tableController.sharedZones.opponentZoneExpanded(
                             modelData.seat)
                     objectName: "battlefieldZone" + modelData.seat
+                    // In the focused layout the other seats are folded away
+                    // completely, like the side rail: the seat bar at the top
+                    // is the way to bring one back.
+                    visible: !root.tableController.edhFocusLayout
+                             || isPrimaryBattlefield
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    Layout.preferredWidth:
-                        root.tableController.edhFocusLayout
-                        ? (modelData.seat
-                           === root.tableController.battlefieldLayout.effectiveFocusSeat()
-                           ? battlefieldGrid.width * 0.75
-                           : battlefieldGrid.width * 0.25)
-                        : -1
+                    Layout.preferredWidth: -1
                     Layout.preferredHeight:
                         root.tableController.edhFocusLayout
                         ? (modelData.seat
