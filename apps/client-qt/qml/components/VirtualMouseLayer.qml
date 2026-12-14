@@ -43,7 +43,18 @@ Item {
 
     function click(button) {
         clickCount += 1
+        // The pad covers the whole screen, so an injected click would hit the
+        // pad itself instead of the card underneath. Disable it for the turn
+        // the queued event is delivered, then restore.
+        pad.enabled = false
         VirtualPointer.click(window, cursor.x, cursor.y, button)
+        restoreTimer.restart()
+    }
+
+    Timer {
+        id: restoreTimer
+        interval: 90
+        onTriggered: pad.enabled = true
     }
 
     onActiveChanged: {
@@ -65,6 +76,7 @@ Item {
 
     // The pad: drag moves the cursor, a tap clicks, a hold right-clicks.
     MouseArea {
+        id: pad
         anchors.fill: parent
         preventStealing: true
 

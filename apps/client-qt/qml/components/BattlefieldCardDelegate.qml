@@ -510,8 +510,13 @@ Item {
             onPositionChanged: function(mouse) {
                 if (!touchContext)
                     return
-                if (drag.active)
+                if (drag.active) {
+                    // The card follows the pointer, so its local coordinates
+                    // barely change; drag.active is the reliable signal.
                     pressDragged = true
+                    holdTimer.stop()
+                    return
+                }
                 if (Math.hypot(mouse.x - pressPoint.x,
                                mouse.y - pressPoint.y) > Theme.size(16))
                     holdTimer.stop()

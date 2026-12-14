@@ -519,6 +519,7 @@ Item {
                     property point pressPoint: Qt.point(0, 0)
                     property double pressStamp: 0
                     property bool holdFired: false
+                    property bool pressDragged: false
                     // Touch has no secondary button, so a hold opens the card
                     // menu. Run here rather than in a TapHandler: the drag
                     // threshold otherwise claims the gesture first.
@@ -535,16 +536,26 @@ Item {
                         }
                     }
                     onPositionChanged: function(mouse) {
-                        if (touchContext
-                                && Math.hypot(mouse.x - pressPoint.x,
-                                              mouse.y - pressPoint.y)
-                                   > Theme.size(16))
+                        if (!touchContext)
+                            return
+                        // The card follows the pointer, so the pointer barely
+                        // moves in the card's own coordinates. A real drag is
+                        // only visible through drag.active.
+                        if (drag.active) {
+                            pressDragged = true
+                            holdTimer.stop()
+                            return
+                        }
+                        if (Math.hypot(mouse.x - pressPoint.x,
+                                       mouse.y - pressPoint.y)
+                                > Theme.size(16))
                             holdTimer.stop()
                     }
                     onPressed: function(mouse) {
                         pressPoint = Qt.point(mouse.x, mouse.y)
                         pressStamp = Date.now()
                         holdFired = false
+                        pressDragged = false
                         holdTimer.restart()
                         handCard.dragGrabPosition = Qt.point(mouse.x, mouse.y)
                         handCard.forceActiveFocus(Qt.MouseFocusReason)
@@ -558,7 +569,7 @@ Item {
                     onReleased: function(mouse) {
                         holdTimer.stop()
                         // Fallback for a hold the jitter cancelled early.
-                        if (touchContext && !holdFired
+                        if (touchContext && !pressDragged && !holdFired
                                 && Date.now() - pressStamp >= 380
                                 && Math.hypot(mouse.x - pressPoint.x,
                                               mouse.y - pressPoint.y)
@@ -578,10 +589,11 @@ Item {
                         // Fingers jitter, so allow a little travel and only
                         // require that the press stayed short.
                         if (touchContext
+                                && !pressDragged
                                 && Date.now() - pressStamp < 450
                                 && Math.hypot(mouse.x - pressPoint.x,
                                               mouse.y - pressPoint.y)
-                                   < Theme.size(12)) {
+                                   < Theme.size(16)) {
                             root.tableController.presentation.toggleTapPreview(
                                 handCard.modelData, handCard)
                             return
