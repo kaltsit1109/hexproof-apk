@@ -12,6 +12,14 @@ Item {
 
     required property var tableController
 
+    // Touch screens are narrow, so the action rail and the hand tray can be
+    // folded away to give the battlefield the full width. Two small floating
+    // tabs always sit on the edges to bring them back.
+    readonly property bool touchViewport:
+        Qt.platform.os === "android" || Qt.platform.os === "ios"
+    property bool railCollapsed: false
+    property bool handCollapsed: false
+
     property alias battlefieldView: battlefieldView
     property alias chatInput: gameLogRail.chatInput
 
@@ -123,6 +131,7 @@ Item {
             TableActionRail {
                 tableController: root.tableController
                 leaveRoomConfirmation: root.leaveRoomConfirmation
+                visible: !root.railCollapsed
             }
 
             SharedZonesView {
@@ -152,6 +161,7 @@ Item {
 
                 TableHandArea {
                     tableController: root.tableController
+                    visible: !root.handCollapsed
                 }
             }
 
@@ -192,6 +202,59 @@ Item {
     BattlefieldViewControls {
         tableController: root.tableController
         logRail: gameLogRail
+    }
+
+    // Floating fold tabs. They stay at the screen edges so a collapsed panel
+    // is always one tap away, and they sit under the modal layer so a dialog
+    // still covers them.
+    Rectangle {
+        objectName: "railCollapseTab"
+        visible: root.touchViewport
+        z: 2600
+        anchors.left: parent.left
+        anchors.verticalCenter: parent.verticalCenter
+        width: Theme.size(16)
+        height: Theme.size(72)
+        radius: Theme.size(7)
+        color: Theme.withAlpha(Theme.surfaceElevated, 0.72)
+        border.width: 1
+        border.color: Theme.border
+
+        Text {
+            anchors.centerIn: parent
+            text: root.railCollapsed ? "›" : "‹"
+            color: Theme.text
+            font.pixelSize: Theme.fontSize(14)
+        }
+        MouseArea {
+            anchors.fill: parent
+            onClicked: root.railCollapsed = !root.railCollapsed
+        }
+    }
+
+    Rectangle {
+        objectName: "handCollapseTab"
+        visible: root.touchViewport
+        z: 2600
+        anchors.bottom: parent.bottom
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: Theme.size(76)
+        height: Theme.size(16)
+        radius: Theme.size(7)
+        color: Theme.withAlpha(Theme.surfaceElevated, 0.72)
+        border.width: 1
+        border.color: Theme.border
+
+        Text {
+            anchors.centerIn: parent
+            text: root.handCollapsed ? "▲" : "▼"
+            color: Theme.text
+            font.pixelSize: Theme.fontSize(11)
+        }
+        MouseArea {
+            anchors.fill: parent
+            onClicked: root.handCollapsed = !root.handCollapsed
+        }
     }
 
     TableEditorPopups {

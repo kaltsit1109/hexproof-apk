@@ -449,7 +449,7 @@ Item {
                 root.tableController.cardMoveCommands.canDragBattlefieldCard(
                     battlefieldDragCard)
                 ? battlefieldDragCard : null
-            drag.threshold: Theme.size(5)
+            drag.threshold: Theme.size(touchContext ? 12 : 5)
             drag.smoothed: false
             preventStealing: true
             onEntered:
@@ -463,6 +463,8 @@ Item {
                 pressPoint = Qt.point(mouse.x, mouse.y)
                 pressStamp = Date.now()
                 pressDragged = false
+                holdFired = false
+                holdTimer.restart()
                 battlefieldDragCard.dragGrabPosition = Qt.point(mouse.x, mouse.y)
                 root.forceActiveFocus(Qt.MouseFocusReason)
                 root.tableController.presentation.hideCardPreview()
@@ -477,6 +479,21 @@ Item {
             property point pressPoint: Qt.point(0, 0)
             property double pressStamp: 0
             property bool pressDragged: false
+            property bool holdFired: false
+            // Touch has no secondary button: holding the card for a moment
+            // opens the same menu a right click opens. This runs inside the
+            // MouseArea instead of a TapHandler because the drag threshold
+            // claimed the gesture first on a phone.
+            Timer {
+                id: holdTimer
+                interval: 450
+                onTriggered: {
+                    if (!touchContext || root.tableController.tableModalOpen)
+                        return
+                    holdFired = true
+                    root.openCardMenu(pressPoint.x, pressPoint.y)
+                }
+            }
             // Touch has no hover, so a tap opens the same card preview the
             // desktop shows on pointer-over. The delay keeps a double tap
             // (tap/untap) from flashing the preview first.
@@ -487,8 +504,21 @@ Item {
                     root.tableController.presentation.toggleTapPreview(
                         root.modelData, battlefieldDragCard)
             }
-            onPositionChanged: if (touchContext && drag.active) pressDragged = true
+            onPositionChanged: function(mouse) {
+                if (!touchContext)
+                    return
+                if (drag.active)
+                    pressDragged = true
+                if (Math.hypot(mouse.x - pressPoint.x,
+                               mouse.y - pressPoint.y) > Theme.size(12))
+                    holdTimer.stop()
+            }
             onClicked: function(mouse) {
+                // A hold already opened the menu; do not also select.
+                if (holdFired) {
+                    holdFired = false
+                    return
+                }
                 root.tableController.selectedHandCard = ({})
                 root.tableController.selection.selectCard(
                     root.modelData,
@@ -499,6 +529,7 @@ Item {
                         & Qt.ShiftModifier))
             }
             onDoubleClicked: {
+                holdTimer.stop()
                 tapPreviewTimer.stop()
                 if (root.tableController.canAct
                     && root.isOwn) {
@@ -507,7 +538,8 @@ Item {
                 }
             }
             onReleased: function(mouse) {
-                if (touchContext && !pressDragged) {
+                holdTimer.stop()
+                if (touchContext && !pressDragged && !holdFired) {
                     // A finger always jitters a little, so a tap is a short
                     // press with small travel rather than an exact hit.
                     const moved = Math.hypot(mouse.x - pressPoint.x,
@@ -528,12 +560,16 @@ Item {
                     root.tableController.projectionSync.finishBattlefieldDrag()
                 }
             }
-            onCanceled:
+            onCanceled: {
+                holdTimer.stop()
                 root.tableController.projectionSync.finishBattlefieldDrag()
+            }
         }
         ContextTapHandler {
-            enabled:
-                !root.tableController.tableModalOpen
+            // Touch uses the hold timer above; this keeps the desktop right
+            // click working.
+            enabled: !battlefieldDrag.touchContext
+                     && !root.tableController.tableModalOpen
             onContextRequested: function(point) {
                 root.openCardMenu(
                     point.position.x, point.position.y)

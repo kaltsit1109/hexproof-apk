@@ -505,7 +505,7 @@ Item {
                                  : root.tableController.canAct
                                    ? Qt.OpenHandCursor : Qt.PointingHandCursor
                     drag.target: root.tableController.canAct ? handCard : null
-                    drag.threshold: Theme.size(5)
+                    drag.threshold: Theme.size(touchContext ? 12 : 5)
                     // Preserve the grab position when crossing the threshold.
                     // A fast first move must not offset drops from the pointer.
                     drag.smoothed: false
@@ -518,9 +518,33 @@ Item {
                         Qt.platform.os === "android" || Qt.platform.os === "ios"
                     property point pressPoint: Qt.point(0, 0)
                     property double pressStamp: 0
+                    property bool holdFired: false
+                    // Touch has no secondary button, so a hold opens the card
+                    // menu. Run here rather than in a TapHandler: the drag
+                    // threshold otherwise claims the gesture first.
+                    Timer {
+                        id: holdTimer
+                        interval: 450
+                        onTriggered: {
+                            if (!touchContext
+                                    || root.tableController.tableModalOpen)
+                                return
+                            holdFired = true
+                            handCard.openCardMenu(pressPoint.x, pressPoint.y)
+                        }
+                    }
+                    onPositionChanged: function(mouse) {
+                        if (touchContext
+                                && Math.hypot(mouse.x - pressPoint.x,
+                                              mouse.y - pressPoint.y)
+                                   > Theme.size(12))
+                            holdTimer.stop()
+                    }
                     onPressed: function(mouse) {
                         pressPoint = Qt.point(mouse.x, mouse.y)
                         pressStamp = Date.now()
+                        holdFired = false
+                        holdTimer.restart()
                         handCard.dragGrabPosition = Qt.point(mouse.x, mouse.y)
                         handCard.forceActiveFocus(Qt.MouseFocusReason)
                         root.tableController.presentation.hideCardPreview()
@@ -531,6 +555,11 @@ Item {
                             handCard.cardId
                     }
                     onReleased: function(mouse) {
+                        holdTimer.stop()
+                        if (holdFired) {
+                            holdFired = false
+                            return
+                        }
                         // A tap that never left the card opens the card
                         // preview; touch has no hover to do it otherwise.
                         // Fingers jitter, so allow a little travel and only
@@ -557,6 +586,7 @@ Item {
                         })
                     }
                     onCanceled: {
+                        holdTimer.stop()
                         const currentIndex = handCard.visualIndex
                         if (currentIndex >= 0
                                 && handCard.dragStartVisualIndex >= 0
@@ -570,7 +600,10 @@ Item {
                     }
                 }
                 ContextTapHandler {
-                    enabled: !root.tableController.tableModalOpen
+                    // Touch is handled by the hold timer in handDrag; this
+                    // keeps the desktop right click working.
+                    enabled: !handDrag.touchContext
+                             && !root.tableController.tableModalOpen
                     onContextRequested: function(point) {
                         handCard.openCardMenu(point.position.x,
                                               point.position.y)
