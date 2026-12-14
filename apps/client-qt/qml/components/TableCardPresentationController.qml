@@ -254,6 +254,15 @@ QtObject {
         }
     }
 
+    // Explicit close for the pinned preview. Tapping the card again only works
+    // while the preview does not cover it, which it often does on a phone.
+    function dismissPinnedPreview() {
+        previewPinned = false
+        previewHeld = false
+        previewSourceActive = false
+        hideCardPreview()
+    }
+
     function hideCardPreview(sourceItem) {
         // A tap-pinned preview ignores hover exits and pointer presses; only
         // toggleTapPreview() unpins it.

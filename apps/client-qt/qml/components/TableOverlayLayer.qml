@@ -158,4 +158,34 @@ Item {
         }
         HoverHandler { id: previewHover }
     }
+
+    // Touch platforms need an explicit close: the preview usually covers the
+    // card it came from, so "tap the card again" often cannot work. It sits
+    // outside the preview item because that item is disabled when the card has
+    // a single face, which would disable a child button too.
+    Rectangle {
+        objectName: "cardHoverPreviewClose"
+        visible: cardHoverPreview.visible
+                 && (Qt.platform.os === "android" || Qt.platform.os === "ios")
+        x: cardHoverPreview.x + cardHoverPreview.width - width - Theme.size(4)
+        y: cardHoverPreview.y + Theme.size(4)
+        width: Theme.size(28)
+        height: width
+        radius: width / 2
+        color: Theme.withAlpha(Theme.surfaceElevated, 0.92)
+        border.width: 1
+        border.color: Theme.border
+        z: 5001
+
+        Text {
+            anchors.centerIn: parent
+            text: "×"
+            color: Theme.text
+            font.pixelSize: Theme.fontSize(15)
+        }
+        MouseArea {
+            anchors.fill: parent
+            onClicked: root.tableController.presentation.dismissPinnedPreview()
+        }
+    }
 }
