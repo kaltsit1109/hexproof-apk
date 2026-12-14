@@ -241,6 +241,22 @@ Item {
                     + root.tableController.roomSession.seatIndex
         property var selectedCard: ({})
         property bool completedDrag: false
+        // Touch has no hover, so the tap preview every other card surface
+        // offers has to be wired here too; the zone browser moves to a hold.
+        readonly property bool touchContext:
+            Qt.platform.os === "android" || Qt.platform.os === "ios"
+        property point pressPoint: Qt.point(0, 0)
+        property double pressStamp: 0
+        property bool holdFired: false
+        Timer {
+            id: holdTimer
+            interval: 400
+            onTriggered: {
+                if (!touchContext || root.tableController.tableModalOpen)
+                    return
+                holdFired = true
+            }
+        }
         anchors.fill: parent
         z: 3
         enabled: root.tableController.isCommanderFormat
@@ -285,7 +301,13 @@ Item {
         onPositionChanged: function(mouse) {
             if (drag.active) {
                 completedDrag = true
+                holdTimer.stop()
             } else {
+                if (touchContext
+                        && Math.hypot(mouse.x - pressPoint.x,
+                                      mouse.y - pressPoint.y)
+                           > Theme.size(16))
+                    holdTimer.stop()
                 root.tableController.presentation.inspectCard(
                     cardAt(mouse.x),
                     root)
@@ -294,11 +316,27 @@ Item {
         onExited: root.tableController.presentation.hideCardPreview(root)
         onPressed: function(mouse) {
             completedDrag = false
+            pressPoint = Qt.point(mouse.x, mouse.y)
+            pressStamp = Date.now()
+            holdFired = false
+            holdTimer.restart()
             selectedCard = Object.assign(
                 {}, cardAt(mouse.x))
             root.tableController.presentation.hideCardPreview()
         }
         onReleased: {
+            holdTimer.stop()
+            if (holdFired) {
+                holdFired = false
+                if (!root.tableController.tableModalOpen) {
+                    root.tableController.publicZoneBrowser.showZone(
+                        root.tableController.ownSeatData.displayName,
+                        root.tableController.roomSession.seatIndex,
+                        "command")
+                }
+                resetDragCard()
+                return
+            }
             // MouseArea.drag.active may already be cleared
             // when release is delivered. Calling drop()
             // unconditionally still completes an attached
@@ -306,14 +344,23 @@ Item {
             ownCommanderDragCard.Drag.drop()
             resetDragCard()
         }
-        onCanceled: resetDragCard()
-        onClicked: {
-            if (!completedDrag) {
-                root.tableController.publicZoneBrowser.showZone(
-                    root.tableController.ownSeatData.displayName,
-                    root.tableController.roomSession.seatIndex,
-                    "command")
+        onCanceled: {
+            holdTimer.stop()
+            resetDragCard()
+        }
+        onClicked: function(mouse) {
+            if (completedDrag)
+                return
+            if (touchContext) {
+                // Tap previews the commander; the browser is the hold above.
+                root.tableController.presentation.toggleTapPreview(
+                    cardAt(mouse.x), root)
+                return
             }
+            root.tableController.publicZoneBrowser.showZone(
+                root.tableController.ownSeatData.displayName,
+                root.tableController.roomSession.seatIndex,
+                "command")
         }
     }
 }
