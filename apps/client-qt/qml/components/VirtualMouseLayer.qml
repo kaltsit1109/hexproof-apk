@@ -35,6 +35,10 @@ Item {
     // down, so dragging the pad afterwards drags the card under the cursor.
     property bool leftHeld: false
 
+    // Guards against the injected click landing on one of these buttons and
+    // firing another click: that recursed until the process died.
+    property bool injecting: false
+
     signal exitRequested()
 
     // Resolved through the attached Window object: the bare `window`
@@ -75,18 +79,19 @@ Item {
     }
 
     function click(button) {
+        if (injecting)
+            return
         clickCount += 1
         console.log("VirtualMouse: click", button, "at", cursor.x, cursor.y)
         if (!hostWindow) {
             console.log("VirtualMouse: no window, click dropped")
-            pad.enabled = true
             return
         }
-        // The pad covers the whole screen, so an injected click would hit the
-        // pad itself instead of the card underneath. Disable it for the turn
-        // the queued event is delivered, then restore — in a finally block so
-        // an exception can never leave the pad disabled.
-        pad.enabled = false
+        // Disable the whole overlay for the turn the queued event is
+        // delivered. Disabling only the pad was not enough: the event could
+        // land on one of these buttons and start the click again.
+        injecting = true
+        root.enabled = false
         try {
             const p = root.mapToItem(null, cursor.x, cursor.y)
             VirtualPointer.click(hostWindow, p.x, p.y, button)
@@ -99,17 +104,26 @@ Item {
     // injected moves carry the left button state and Qt routes them to the
     // grabber, which is the card that received the press.
     function toggleLeftHold() {
+        if (injecting)
+            return
         if (!hostWindow) {
-            pad.enabled = true
+            root.enabled = true
             return
         }
         if (leftHeld) {
             leftHeld = false
-            const p = root.mapToItem(null, cursor.x, cursor.y)
-            VirtualPointer.release(hostWindow, p.x, p.y, Qt.LeftButton)
+            injecting = true
+            root.enabled = false
+            try {
+                const p = root.mapToItem(null, cursor.x, cursor.y)
+                VirtualPointer.release(hostWindow, p.x, p.y, Qt.LeftButton)
+            } finally {
+                restoreTimer.restart()
+            }
             return
         }
-        pad.enabled = false
+        injecting = true
+        root.enabled = false
         try {
             const p = root.mapToItem(null, cursor.x, cursor.y)
             VirtualPointer.press(hostWindow, p.x, p.y, Qt.LeftButton)
@@ -122,13 +136,19 @@ Item {
     Timer {
         id: restoreTimer
         interval: 90
-        onTriggered: pad.enabled = true
+        onTriggered: {
+            root.enabled = true
+            pad.enabled = true
+            injecting = false
+        }
     }
 
     onActiveChanged: {
-        // Recover from any earlier failure that left the pad disabled.
+        // Recover from any earlier failure that left the overlay disabled.
         restoreTimer.stop()
+        root.enabled = true
         pad.enabled = true
+        injecting = false
         if (active) {
             cursor = Qt.point(width * 0.5, height * 0.5)
             clickCount = 0
